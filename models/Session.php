@@ -237,7 +237,8 @@ class Session extends ContentActiveRecord
         }
 
         $pivot = SessionUser::findOne(['session_id' => $this->id, 'user_id' => $user->id]);
-        return $pivot ? (bool) $pivot->role === self::ROLE_NAMES['moderator'] || $this->join_can_moderate : false;
+        return $pivot !== null
+            && ($pivot->role === self::ROLE_NAMES['moderator'] || $this->join_can_moderate);
     }
 
     private function can(?UserComponent $user, BasePermission|string $permission): bool
