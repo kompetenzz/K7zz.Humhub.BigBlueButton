@@ -67,6 +67,7 @@ class SessionForm extends Model
     public bool $integrateBbbChat = false;
     public bool $enabled = true;
     public bool $notifyOnStart = true;
+    public bool $showModerators = false;
     public bool $showInSidebar = false;
     public bool $isSpaceDefault = false;
     public string $layout = Layouts::CUSTOM_LAYOUT;
@@ -194,6 +195,7 @@ class SessionForm extends Model
         $model->showInSidebar = (bool) $session->show_in_sidebar;
         $model->isSpaceDefault = (bool) $session->is_space_default;
         $model->notifyOnStart = (bool) $session->notify_on_start;
+        $model->showModerators = (bool) $session->show_moderators;
         $model->visibility = $session->content->visibility;
         $model->hidden = $session->content->hidden;
         $model->topics = $session->content->getTags(Topic::class);
@@ -279,7 +281,7 @@ class SessionForm extends Model
             ['imageUpload', 'image', 'extensions' => 'png, jpg, jpeg', 'minWidth' => 200, 'minHeight' => 200],
             ['presentationUpload', 'file', 'extensions' => 'pdf', 'maxSize' => 40 * 1024 * 1024], // max. 40 MB
             ['cameraBgImageUpload', 'image', 'extensions' => 'png, jpg, jpeg', 'minWidth' => 800, 'minHeight' => 400],
-            [['publicJoin', 'joinByPermissions', 'moderateByPermissions', 'joinCanStart', 'joinCanModerate', 'hasWaitingRoom', 'allowRecording', 'muteOnEntry', 'startChatMinimized', 'startParticipantsMinimized', 'startPresentationHidden', 'integrateBbbChat', 'enabled', 'hidden', 'showInSidebar', 'isSpaceDefault', 'notifyOnStart', 'removeImage', 'removePresentation', 'removeCameraBgImage'], 'boolean'],
+            [['publicJoin', 'joinByPermissions', 'moderateByPermissions', 'joinCanStart', 'joinCanModerate', 'hasWaitingRoom', 'allowRecording', 'muteOnEntry', 'startChatMinimized', 'startParticipantsMinimized', 'startPresentationHidden', 'integrateBbbChat', 'enabled', 'hidden', 'showInSidebar', 'isSpaceDefault', 'notifyOnStart', 'showModerators', 'removeImage', 'removePresentation', 'removeCameraBgImage'], 'boolean'],
             [['joinCanStart', 'joinCanModerate'], 'validateNoWaitingRoomConflict'],
             ['layout', 'required'],
             ['layout', 'in', 'range' => Layouts::values()],
@@ -354,6 +356,7 @@ class SessionForm extends Model
         $session->show_in_sidebar = $this->showInSidebar;
         $session->is_space_default = $this->isSpaceDefault;
         $session->notify_on_start = $this->notifyOnStart;
+        $session->show_moderators = $this->showModerators;
         $session->updated_at = time();
 
         $this->saveBlobRefs($session);

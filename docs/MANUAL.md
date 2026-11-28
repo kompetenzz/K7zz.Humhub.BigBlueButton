@@ -79,6 +79,7 @@ By default, access is controlled by the space role system. You can override this
 - **Explicit attendee list** — only the listed users can join
 - **Moderate by permission** — members with the *Admin* or *Start Session* permission are moderators
 - **Explicit moderator list** — only the listed users are moderators
+- **Show moderators** — shows the moderators as badges linked to their profiles right below the title of the session page and the session tile, in a single line (the first few, names shortened if needed; *+N* expands the rest): the explicit moderator list or, with *Moderate by permission*, everybody holding the *Administer sessions* permission. With *Participants join as moderators* a single badge "All invitees" is shown instead
 - **Participants may start** — attendees can start the meeting without a moderator present
 - **Participants join as moderators** — all participants automatically get moderator rights
 

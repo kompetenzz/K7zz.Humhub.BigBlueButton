@@ -211,6 +211,11 @@ $this->setPageTitle($title);
                                             ->widget(UserPickerField::class)
                                             ->label(Yii::t('BbbModule.base', 'Select specific moderators for this session.')); ?>
                                     </div>
+                                    <div class="form-group" id="bbb-show-moderators-box">
+                                        <?= $f->field($model, 'showModerators')->checkbox([
+                                            'label' => Yii::t('BbbModule.base', 'Show moderators'),
+                                        ])->hint(Yii::t('BbbModule.base', 'Lists the moderators with a link to their profile on the session page and the session tile: the selected moderators or, when moderating by humhub permissions, everybody with that permission. With "Join can moderate" the note "all invitees" is shown instead.')); ?>
+                                    </div>
                                     <div class="form-group">
                                         <?= $f->field($model, 'joinCanStart')->checkbox([
                                             'id' => 'bbb-joincanstart-toggle',

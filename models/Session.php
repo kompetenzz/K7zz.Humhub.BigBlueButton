@@ -8,7 +8,12 @@ use yii\db\ActiveQuery;
 use yii\helpers\Url;
 use humhub\modules\file\converter\PreviewImage;
 use humhub\modules\file\models\File;
+use humhub\modules\space\models\Membership;
+use humhub\modules\space\models\Space;
+use humhub\modules\user\components\PermissionManager;
 use humhub\modules\user\components\User as UserComponent;
+use humhub\modules\user\models\Group;
+use humhub\modules\user\models\GroupUser;
 use humhub\modules\user\models\User;
 use humhub\modules\content\widgets\richtext\RichText;
 use k7zz\humhub\bbb\assets\BBBAssets;
@@ -29,6 +34,7 @@ use k7zz\humhub\bbb\permissions\{
  * @property string $uuid
  * @property string $moderator_pw
  * @property bool   $notify_on_start
+ * @property bool   $show_moderators
  * ...
  */
 class Session extends ContentActiveRecord
@@ -281,7 +287,7 @@ class Session extends ContentActiveRecord
                 ],
                 'integer'
             ],
-            [['enabled', 'public_join', 'allow_recording', 'show_in_sidebar', 'is_space_default', 'start_chat_minimized', 'start_participants_minimized', 'start_presentation_hidden', 'notify_on_start', 'integrate_bbb_chat'], 'boolean'],
+            [['enabled', 'public_join', 'allow_recording', 'show_in_sidebar', 'is_space_default', 'start_chat_minimized', 'start_participants_minimized', 'start_presentation_hidden', 'notify_on_start', 'integrate_bbb_chat', 'show_moderators'], 'boolean'],
             [['public_token'], 'string', 'max' => 64],
             ['layout', 'required'],
             ['layout', 'in', 'range' => Layouts::values()],
@@ -310,6 +316,127 @@ class Session extends ContentActiveRecord
                 $q->andWhere(['role' => self::ROLE_NAMES['moderator']]);
             });
     }
+
+    /**
+     * Whether "Show moderators" shows the note "all invitees" instead of names,
+     * because everybody who may join also moderates ("Join can moderate").
+     */
+    public function showsAllInviteesAsModerators(): bool
+    {
+        return $this->show_moderators && $this->join_can_moderate;
+    }
+
+    /**
+     * Moderators to list on the session page and tile ("Show moderators"):
+     * the specifically selected moderators if there are any, otherwise everybody
+     * moderating by HumHub permission (Administer sessions).
+     *
+     * Empty if the option is off or with "Join can moderate" (see showsAllInviteesAsModerators()).
+     * Disabled and deleted accounts are skipped.
+     *
+     * @return User[]
+     */
+    public function getDisplayedModerators(): array
+    {
+        if (!$this->show_moderators || $this->join_can_moderate) {
+            return [];
+        }
+
+        $hasExplicitModerators = SessionUser::find()
+            ->where(['session_id' => $this->id, 'role' => self::ROLE_NAMES['moderator']])
+            ->exists();
+        $query = $hasExplicitModerators ? $this->getModeratorUsers() : $this->findPermissionModerators();
+
+        return $query
+            ->joinWith('profile')
+            ->andWhere([User::tableName() . '.status' => User::STATUS_ENABLED])
+            ->orderBy(['profile.firstname' => SORT_ASC, 'profile.lastname' => SORT_ASC, User::tableName() . '.username' => SORT_ASC])
+            ->all();
+    }
+
+    /**
+     * Users holding the ManageSession permission for this session's container, i.e. the
+     * users isModerator() grants moderation by permission.
+     *
+     * Resolved per role/group instead of per user, so it stays cheap for large spaces.
+     * Mirrors the core permission checks: Space::getUserGroup() for spaces,
+     * User::getUserGroup() for profiles and PermissionManager::getSubjectGroups() globally.
+     */
+    private function findPermissionModerators(): ActiveQuery
+    {
+        $permission = new ManageSession();
+        $container = $this->content->container ?? null;
+        $query = User::find();
+        $userId = User::tableName() . '.id';
+
+        // Profile: only the profile owner ("self") can hold the permission
+        if ($container instanceof User) {
+            return $container->getPermissionManager($container)->can($permission)
+                ? $query->andWhere([$userId => $container->id])
+                : $query->andWhere('0=1');
+        }
+
+        if ($container instanceof Space) {
+            $pm = $container->getPermissionManager();
+            $allowed = array_values(array_filter(
+                [Space::USERGROUP_OWNER, Space::USERGROUP_ADMIN, Space::USERGROUP_MODERATOR, Space::USERGROUP_MEMBER],
+                fn($group) => $pm->getGroupState($group, $permission) == BasePermission::STATE_ALLOW
+            ));
+            $assignable = Membership::getAssignableUserGroups();
+            $ownerId = (int) $container->created_by;
+
+            $roleCondition = ['or'];
+            $roleGroups = array_values(array_intersect($allowed, $assignable));
+            if ($roleGroups !== []) {
+                $roleCondition[] = ['group_id' => $roleGroups];
+            }
+            if (in_array(Space::USERGROUP_MEMBER, $allowed, true)) {
+                // Unknown or legacy roles count as plain members
+                $roleCondition[] = ['not in', 'group_id', $assignable];
+                $roleCondition[] = ['group_id' => null];
+            }
+
+            $condition = ['or'];
+            if (in_array(Space::USERGROUP_OWNER, $allowed, true)) {
+                $condition[] = ['user_id' => $ownerId];
+            }
+            if (count($roleCondition) > 1) {
+                // The owner always counts as owner, whatever role the membership says
+                $condition[] = ['and', ['!=', 'user_id', $ownerId], $roleCondition];
+            }
+            if (count($condition) === 1) {
+                return $query->andWhere('0=1');
+            }
+
+            return $query->andWhere([
+                $userId => Membership::find()
+                    ->select('user_id')
+                    ->where(['space_id' => $container->id, 'status' => Membership::STATUS_MEMBER])
+                    ->andWhere($condition),
+            ]);
+        }
+
+        // Global session: members of allowed groups, subgroups inherit their parent's permissions
+        $pm = new PermissionManager();
+        $allowedGroupIds = [];
+        foreach (Group::find()->all() as $group) {
+            if ($pm->getGroupState($group, $permission) == BasePermission::STATE_ALLOW) {
+                $allowedGroupIds[] = $group->id;
+            }
+        }
+        if ($allowedGroupIds === []) {
+            return $query->andWhere('0=1');
+        }
+        $allowedGroupIds = array_merge(
+            $allowedGroupIds,
+            Group::find()->select('id')->where(['parent_group_id' => $allowedGroupIds])->column()
+        );
+
+        return $query->andWhere([
+            $userId => GroupUser::find()->select('user_id')->where(['group_id' => $allowedGroupIds]),
+        ]);
+    }
+
     public function getFile(string $ref): File|null
     {
         return $this
