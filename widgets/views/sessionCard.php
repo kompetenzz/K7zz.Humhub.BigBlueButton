@@ -9,6 +9,7 @@
  * @var bool   $running                                   Whether the session is currently running
  * @var int    $highlightId                               ID of the session to highlight
  * @var string $isRunningUrl                             URL to check if the session is running (for polling)
+ * @var int|null $lastEndedAt                            When the last meeting ended, if recently (replaces "Offline")
  * @var \humhub\modules\content\components\ContentContainerActiveRecord|null $contentContainer  The content container (space/user) or null
  */
 use humhub\helpers\Html;
@@ -42,9 +43,12 @@ $chatEnabled = (bool) (Yii::$app->getModule('bbb')->settings->get('integrateBbbC
                 <span class="bbb-live-dot"></span>
                 <?= Yii::t('BbbModule.base', 'Live') ?>
             </span>
-            <span class="badge bbb-live-badge bbb-offline-badge bbb-waiting" style="display: <?= $running ? 'none' : '' ?>;">
+            <span class="badge bbb-live-badge bbb-offline-badge bbb-waiting" style="display: <?= $running ? 'none' : '' ?>;"
+                <?= $lastEndedAt ? 'title="' . Html::encode(Yii::$app->formatter->asDatetime($lastEndedAt, 'short')) . '"' : '' ?>>
                 <span class="bbb-live-dot bbb-live-dot--off"></span>
-                <?= Yii::t('BbbModule.base', 'Offline') ?>
+                <?= $lastEndedAt
+                    ? Html::encode(Yii::t('BbbModule.base', 'Ended {time}', ['time' => Yii::$app->formatter->asRelativeTime($lastEndedAt)]))
+                    : Yii::t('BbbModule.base', 'Offline') ?>
             </span>
         </div>
 

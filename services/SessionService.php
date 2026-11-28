@@ -24,6 +24,7 @@ use BigBlueButton\Parameters\{
 use k7zz\humhub\bbb\models\RecordingFormat;
 use BigBlueButton\Enum\Role;
 use humhub\modules\content\components\ContentContainerActiveRecord;
+use humhub\modules\topic\models\Topic;
 use yii\helpers\Url;
 use humhub\libs\UUID;
 use yii\httpclient\Client;
@@ -54,6 +55,11 @@ class SessionService
     // The probe user's credentials are reused as long as they work, so that not
     // every probe registers another (hidden) user in the meeting
     private const PROBE_CREDENTIALS_SECONDS = 43200;
+    private const RECORDINGS_CACHE_SECONDS = 300;
+    // After a failed recordings request, BBB isn't asked again for this long
+    private const RECORDINGS_RETRY_SECONDS = 60;
+    // Meeting IDs per getRecordings request, keeps the URL short
+    private const RECORDINGS_BATCH_SIZE = 50;
 
     /**
      * @var BigBlueButton BBB API client instance
@@ -100,43 +106,145 @@ class SessionService
     /* ------------------------------------------------------------------ */
 
     /**
-     * Returns all sessions across all containers, grouped by type.
-     * Returns ['global' => Session[], 'spaces' => [spaceId => ['container' => Space, 'sessions' => Session[]]], 'users' => [...]]
+     * Returns all sessions of the whole instance: global ones and those of every space and profile.
+     * @return Session[]
      */
-    public function listAllGrouped(): array
+    public function listEverywhere(): array
     {
-        $all = $this->getQueryStarter(null, true)
+        return $this->getQueryStarter(null, true)
             ->alias('session')
             ->joinWith('content')
             ->where(['session.deleted_at' => null])
             ->all();
+    }
 
-        $global = [];
-        $spaces = [];
-        $users = [];
+    /**
+     * Returns when the last meeting of each given session ended.
+     * Sessions without an ended meeting are left out.
+     * @param int[] $sessionIds
+     * @return array<int, int> session id => unix timestamp
+     */
+    public function getLastEndedAt(array $sessionIds): array
+    {
+        if ($sessionIds === []) {
+            return [];
+        }
 
-        foreach ($all as $session) {
-            $container = $session->content->container ?? null;
+        $rows = SessionMeeting::find()
+            ->select(['session_id', 'last_ended_at' => 'MAX(ended_at)'])
+            ->where(['session_id' => $sessionIds])
+            ->andWhere(['not', ['ended_at' => null]])
+            ->groupBy('session_id')
+            ->asArray()
+            ->all();
 
-            if ($container === null) {
-                $global[] = $session;
-            } elseif ($container instanceof \humhub\modules\space\models\Space) {
-                $id = $container->id;
-                if (!isset($spaces[$id])) {
-                    $spaces[$id] = ['container' => $container, 'sessions' => []];
-                }
-                $spaces[$id]['sessions'][] = $session;
-            } else {
-                // User profile or other container
-                $id = $container->id;
-                if (!isset($users[$id])) {
-                    $users[$id] = ['container' => $container, 'sessions' => []];
-                }
-                $users[$id]['sessions'][] = $session;
+        return array_map('intval', array_column($rows, 'last_ended_at', 'session_id'));
+    }
+
+    /**
+     * Returns the topics of each given session.
+     * @param Session[] $sessions
+     * @return array<int, array<int, string>> session id => [topic id => topic name]
+     */
+    public function getTopics(array $sessions): array
+    {
+        $sessionIdByContent = [];
+        foreach ($sessions as $session) {
+            $sessionIdByContent[$session->content->id] = $session->id;
+        }
+        if ($sessionIdByContent === []) {
+            return [];
+        }
+
+        // Raw rows: ActiveQuery would drop a topic's further sessions as duplicates of the join
+        $rows = Topic::find()
+            ->innerJoin('content_tag_relation', 'content_tag_relation.tag_id = content_tag.id')
+            ->andWhere(['content_tag_relation.content_id' => array_keys($sessionIdByContent)])
+            ->addSelect(['tagged_content_id' => 'content_tag_relation.content_id'])
+            ->createCommand()
+            ->queryAll();
+
+        $topics = [];
+        foreach ($rows as $row) {
+            $topics[$sessionIdByContent[$row['tagged_content_id']]][(int) $row['id']] = $row['name'];
+        }
+        return $topics;
+    }
+
+    /**
+     * Returns the recordings of the given sessions with their playback format types.
+     *
+     * Asks BBB for many meetings per request and caches the result per session, so that
+     * listing sessions doesn't cost one BBB request per session. Sessions whose recordings
+     * couldn't be fetched are left out.
+     *
+     * @param Session[] $sessions
+     * @return array<int, array<string, string[]>> session id => [record id => format types]
+     */
+    public function getRecordingFormats(array $sessions): array
+    {
+        $result = [];
+        $missing = [];
+        foreach ($sessions as $session) {
+            $cached = Yii::$app->cache->get($this->recordingsCacheKey($session));
+            if (is_array($cached)) {
+                $result[$session->id] = $cached;
+            } elseif (!empty($session->uuid)) {
+                $missing[$session->uuid] = $session;
             }
         }
 
-        return compact('global', 'spaces', 'users');
+        if ($missing === [] || Yii::$app->cache->get('bbb:recordings_unavailable')) {
+            return $result;
+        }
+
+        foreach (array_chunk($missing, self::RECORDINGS_BATCH_SIZE, true) as $batch) {
+            try {
+                $params = new GetRecordingsParameters();
+                // BBB accepts a comma separated list of meeting IDs
+                $params->setMeetingID(implode(',', array_keys($batch)));
+                $response = $this->bbb->getRecordings($params);
+            } catch (\Throwable $e) {
+                $response = null;
+                Yii::warning('BBB-GetRecordings for the sessions overview failed: ' . $e->getMessage(), 'bbb');
+            }
+            if (!$response || !$response->success()) {
+                Yii::$app->cache->set('bbb:recordings_unavailable', true, self::RECORDINGS_RETRY_SECONDS);
+                break;
+            }
+
+            $formats = array_fill_keys(array_keys($batch), []);
+            foreach ($response->getRecords() as $record) {
+                $uuid = $record->getMeetingId();
+                if (isset($formats[$uuid])) {
+                    $formats[$uuid][$record->getRecordId()] = array_map(
+                        fn($format) => $format->getType(),
+                        $record->getPlaybackFormats()
+                    );
+                }
+            }
+            foreach ($batch as $uuid => $session) {
+                Yii::$app->cache->set($this->recordingsCacheKey($session), $formats[$uuid], self::RECORDINGS_CACHE_SECONDS);
+                $result[$session->id] = $formats[$uuid];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Drops the cached recordings of a session (see getRecordingFormats()),
+     * e.g. when a recording got ready or was deleted.
+     */
+    public function clearRecordingsCache(Session $session): void
+    {
+        Yii::$app->cache->delete($this->recordingsCacheKey($session));
+        Yii::$app->cache->delete('bbb:has_recordings:' . $session->id);
+    }
+
+    private function recordingsCacheKey(Session $session): string
+    {
+        return 'bbb:recording_formats:' . $session->id;
     }
 
     /**
@@ -829,6 +937,7 @@ class SessionService
 
             if ($deleted) {
                 RecordingFormat::deleteAll(['record_id' => $recordId]);
+                $this->clearRecordingsCache($session);
             }
 
             return $deleted;

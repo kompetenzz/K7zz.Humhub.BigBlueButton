@@ -14,6 +14,7 @@ use yii\helpers\Url;
  * @property string $scope                 'container' or 'global'
  * @property int|null $highlightId         ID of the session to highlight
  * @property mixed $contentContainer       The content container (space/user) or null
+ * @property int|null $lastEndedAt         When the last meeting ended, if recently (shown instead of "Offline")
  */
 class SessionCard extends Widget
 {
@@ -22,6 +23,7 @@ class SessionCard extends Widget
     public string $scope;   // 'container' | 'global'
     public ?int $highlightId = null;
     public $contentContainer = null;
+    public ?int $lastEndedAt = null;
 
     public function run()
     {
@@ -30,6 +32,7 @@ class SessionCard extends Widget
             'running' => $this->running,
             'contentContainer' => $this->contentContainer,
             'highlightId' => $this->highlightId ?? 0,
+            'lastEndedAt' => $this->lastEndedAt,
             'isRunningUrl' => $this->contentContainer
                 ? $this->contentContainer->createUrl('/bbb/session/is-running', ['id' => $this->session->id])
                 : Url::to(['/bbb/session/is-running', 'id' => $this->session->id]),

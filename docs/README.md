@@ -32,8 +32,9 @@ Integrate [BigBlueButton](https://bigbluebutton.org) video conferencing directly
 - View all recordings and their formats (presentation, video, podcast, screenshare, notes) on the session page
 - Admin-controlled publish/unpublish per format — recordings are hidden from members until explicitly published
 
-**Global Admin View**
-- Overview of all sessions across all spaces and user profiles at `/bbb/sessions`
+**Sessions Overview**
+- Overview of all visible sessions at `/bbb/sessions`: global ones, a single space or profile, or everything at once
+- Search, topic filter and filters for running, recently ended, moderated by me, created by me, public and recorded sessions; only filters that make a difference are shown, all bookmarkable via URL
 
 **HumHub Integration**
 - Full content integration: sessions appear in activity streams, are searchable, and support tagging

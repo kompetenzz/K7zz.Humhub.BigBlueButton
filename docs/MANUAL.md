@@ -214,15 +214,47 @@ The widget's vertical position within the sidebar is controlled by the **Sort or
 
 ---
 
-## 10. Global Sessions List (Admins)
+## 10. Sessions Overview & Filters
 
-Users with the global *Administer sessions* permission (by default: global admins) can access a grouped overview of sessions across the entire HumHub instance at:
+The sessions overview lists all sessions the viewing user can see and join or start: globally at `/bbb/sessions`, and per space or profile via its BBB navigation item. A session counts as visible if the user may see its content and open its space or profile (members only for private spaces; global admins may open them too).
 
-```
-/bbb/sessions
-```
+### Filters
 
-Sessions are grouped by their container (global, spaces, user profiles) and filtered like the regular list: only sessions the viewing user can join or start are shown. This page is also linked in the administration area if the global navigation item is disabled.
+A filter bar below the title narrows the list down:
+
+| Filter | Shows |
+|---|---|
+| **Search** | Sessions whose title, description, topics or space/profile name contain the search term |
+| **Topic** | Sessions with the selected topic |
+| **Running now** | Sessions with a meeting in progress |
+| **Recently ended** | Sessions whose last meeting ended within the past 7 days, newest first |
+| **Moderated by me** | Sessions you join as moderator (the same rule as the key icon on the tiles: explicitly selected, by the *Administer sessions* permission, or with *Join can moderate*) |
+| **Created by me** | Sessions you created |
+| **Public** | Sessions with a public guest link (see section 5) |
+| **With recordings** | Sessions with recordings you can watch: any recording if you manage the session, otherwise only recordings with a published format (see section 8) |
+
+*Running now* and *Recently ended* exclude each other; all other filters combine. The number on each button (and next to each topic) is how many sessions would be left with that filter switched on. **Reset filters** clears all filters but the container dropdown. Tiles of recently ended sessions show *Ended 3 hours ago* instead of *Offline*.
+
+Only filters that make a difference are shown, so the bar stays short, e.g. in a space with a handful of sessions:
+
+- A filter button or topic is offered only if it would keep some, but not all of the listed sessions. Nothing running means no *Running now* button; if you moderate every listed session, *Moderated by me* is hidden.
+- The search field appears from 9 listed sessions on.
+- Active filters always stay visible, so a bookmarked filter can be switched off.
+- With a single session, or where no filter would make a difference, the filter bar disappears entirely.
+
+Recordings are fetched from BBB for many sessions at once and cached for 5 minutes, so a new recording may take a moment to count (it counts right away once BBB reports it as ready via webhook).
+
+### Container dropdown (global overview)
+
+In the global overview a dropdown selects whose sessions are listed:
+
+- **Global sessions** (default) — sessions that belong to no space or profile
+- **All sessions** — global sessions plus those of every space and profile, each in its own section
+- **A single space or profile** — only spaces and profiles with sessions you can see are offered
+
+The dropdown is only shown if you can see sessions in at least two places (global, spaces, profiles). If you can't see any global session, *All sessions* is the default instead. It is available to all users; everybody only gets what they are allowed to see. This page is also linked in the administration area if the global navigation item is disabled.
+
+Filters are part of the URL (`container`, `q`, `topic`, `status`, `moderated`, `created`, `public`, `recorded`), so a filtered list can be bookmarked or shared, e.g. `/bbb/sessions?container=all&status=running` for everything running right now.
 
 ---
 
@@ -230,7 +262,7 @@ Sessions are grouped by their container (global, spaces, user profiles) and filt
 
 | Who | Can do |
 |---|---|
-| Global admin | All of the below, plus global settings and global sessions list (default — revocable via group permissions, see section 4) |
+| Global admin | All of the below, plus global settings and sessions of private spaces in the global overview (default — revocable via group permissions, see section 4) |
 | Space admin | Create/edit/delete sessions, publish recordings, manage permissions |
 | Space moderator | Start sessions |
 | Space member | Join running sessions (if *Join Session* permission granted) |

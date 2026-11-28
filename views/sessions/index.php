@@ -3,59 +3,116 @@
  * View: List and manage BBB sessions for a container or globally.
  *
  * Variables:
- * @var array  $rows           List of session data (model, running) — used in 'global' viewMode
- * @var int    $highlightId    ID of the session to highlight (optional)
- * @var string $viewMode       'global' or 'all'
- * @var bool   $isAdmin        Whether the current user has admin permission
- * @var array  $globalRows     Rows for global sessions (viewMode=all)
- * @var array  $spaceGroups    Space-grouped rows  ['container'=>Space, 'rows'=>[…]]
- * @var array  $userGroups     User-grouped rows   ['container'=>User,  'rows'=>[…]]
- * @var \humhub\modules\content\components\ContentContainerActiveRecord|null $contentContainer
+ * @var SessionsFilter $filter          Active filter
+ * @var array          $groups          [['container' => Space|User|null, 'rows' => [['model' => Session, 'running' => bool,
+ *                                      'lastEndedAt' => int|null, 'recentlyEnded' => bool, …]]]]
+ * @var bool           $grouped         Whether each group gets its own section
+ * @var int            $totalCount      Number of sessions in the selected container(s), before filtering
+ * @var array|null     $containerFilter Options of the container dropdown, null to hide it:
+ *                                      ['global' => bool, 'spaces' => Space[], 'users' => User[]]
+ * @var bool           $showSearch      Whether to show the search field
+ * @var array          $topicOptions    Topics to offer: [topic id => ['name' => string, 'count' => int]], empty to hide
+ * @var array          $filterButtons   Filter buttons to show: [key => ['active' => bool, 'count' => int, 'toggled' => SessionsFilter]]
+ * @var int            $highlightId     ID of the session to highlight (optional)
  */
 
 use humhub\helpers\Html;
-use k7zz\humhub\bbb\widgets\SessionCard;
-use k7zz\humhub\bbb\permissions\ManageSession;
+use humhub\modules\space\models\Space;
 use humhub\modules\ui\icon\widgets\Icon;
+use humhub\modules\user\models\User;
+use k7zz\humhub\bbb\models\SessionsFilter;
+use k7zz\humhub\bbb\permissions\ManageSession;
+use k7zz\humhub\bbb\widgets\SessionCard;
 use yii\helpers\Url;
 
 $this->setPageTitle(Yii::t('BbbModule.base', 'Sessions'));
 
-$createUrl = $this->context->contentContainer
-    ? $this->context->contentContainer->createUrl('/bbb/session/create')
+$contextContainer = $this->context->contentContainer;
+
+$createUrl = $contextContainer
+    ? $contextContainer->createUrl('/bbb/session/create')
     : Url::to('/bbb/session/create');
 
-$canCreate = $this->context->contentContainer
-    ? $this->context->contentContainer->can(ManageSession::class)
+$canCreate = $contextContainer
+    ? $contextContainer->can(ManageSession::class)
     : Yii::$app->user->can(ManageSession::class);
 
 $configUrl = null;
-if ($this->context->contentContainer && $canCreate) {
-    $configUrl = $this->context->contentContainer->createUrl('/bbb/container-config');
-} elseif (!$this->context->contentContainer && Yii::$app->user->isAdmin()) {
+if ($contextContainer && $canCreate) {
+    $configUrl = $contextContainer->createUrl('/bbb/container-config');
+} elseif (!$contextContainer && Yii::$app->user->isAdmin()) {
     $configUrl = Url::to(['/bbb/config']);
 }
 
-// Toggle URLs — only relevant when no container (global admin view)
-$urlGlobal = Url::to(['/bbb/sessions/index', 'view' => 'global']);
-$urlAll = Url::to(['/bbb/sessions/index', 'view' => 'all']);
+$filterUrl = fn(SessionsFilter $f) => $contextContainer
+    ? $contextContainer->createUrl('/bbb/sessions/index', $f->toQueryParams())
+    : Url::to(array_merge(['/bbb/sessions/index'], $f->toQueryParams()));
 
-// Render a group of session rows.
-// In the 'all' view the context container is null, so we use each session's own container
-// so that URLs are built with the correct space/user prefix.
-$contextContainer = $this->context->contentContainer;
+$buttonTexts = [
+    'running' => [
+        'play-circle',
+        Yii::t('BbbModule.base', 'Running now'),
+        Yii::t('BbbModule.base', 'Sessions with a meeting in progress'),
+    ],
+    'ended' => [
+        'history',
+        Yii::t('BbbModule.base', 'Recently ended'),
+        Yii::t('BbbModule.base', 'Last meeting ended within the past {days} days', ['days' => SessionsFilter::RECENTLY_ENDED_DAYS]),
+    ],
+    'moderated' => [
+        'key',
+        Yii::t('BbbModule.base', 'Moderated by me'),
+        Yii::t('BbbModule.base', 'Sessions you join as moderator'),
+    ],
+    'created' => [
+        'pencil',
+        Yii::t('BbbModule.base', 'Created by me'),
+        Yii::t('BbbModule.base', 'Sessions you created'),
+    ],
+    'public' => [
+        'unlock',
+        Yii::t('BbbModule.base', 'Public'),
+        Yii::t('BbbModule.base', 'Sessions guests can join via public link, without login'),
+    ],
+    'recorded' => [
+        'film',
+        Yii::t('BbbModule.base', 'With recordings'),
+        Yii::t('BbbModule.base', 'Sessions with recordings you can watch'),
+    ],
+];
+
+$resetUrl = $filterUrl($filter->reset());
+
+$selectOption = fn(SessionsFilter $target, string $label, bool $selected) => Html::tag('option', Html::encode($label), [
+    'value' => $filterUrl($target),
+    'selected' => $selected,
+]);
+$containerOption = fn(string $value, string $label) => $selectOption(
+    $filter->with(['container' => $value]),
+    $label,
+    $filter->container === $value
+);
+
+// The search is a plain GET form: the action loses its query string, so the other
+// filters (and on installs without pretty URLs the container) go into hidden fields
+$searchUrlParts = parse_url($filterUrl($filter->with(['q' => ''])));
+parse_str($searchUrlParts['query'] ?? '', $searchHiddenFields);
+
+$showFilterBar = $containerFilter !== null || $showSearch || $topicOptions !== [] || $filterButtons !== [];
+
+$shownCount = array_sum(array_map(fn($g) => count($g['rows']), $groups));
+
+// Without a context container (global overview), each tile uses its session's own
+// container so that URLs are built with the correct space/user prefix.
 $renderRows = function (array $rows) use ($highlightId, $contextContainer): string {
-    if (empty($rows)) {
-        return '<p class="text-muted">' . Yii::t('BbbModule.base', 'No sessions.') . '</p>';
-    }
     $html = '<div class="row g-3">';
     foreach ($rows as $row) {
-        $container = $contextContainer ?? ($row['model']->content->container ?? null);
         $html .= SessionCard::widget([
             'session' => $row['model'],
             'running' => $row['running'],
-            'contentContainer' => $container,
+            'contentContainer' => $contextContainer ?? $row['model']->content->container,
             'highlightId' => $highlightId ?? 0,
+            'lastEndedAt' => $row['recentlyEnded'] ? $row['lastEndedAt'] : null,
         ]);
     }
     $html .= '</div>';
@@ -84,117 +141,151 @@ $renderRows = function (array $rows) use ($highlightId, $contextContainer): stri
                 ); ?>
             <?php endif; ?>
 
-            <?php if ($isAdmin && !$this->context->contentContainer): ?>
-                <div class="btn-group ms-3" role="group" aria-label="<?= Yii::t('BbbModule.base', 'Session view') ?>">
-                    <?= Html::a(
-                        Yii::t('BbbModule.base', 'Global sessions'),
-                        $urlGlobal,
-                        ['class' => 'btn btn-sm ' . ($viewMode === 'global' ? 'btn-primary' : 'btn-outline-primary')]
-                    ) ?>
-                    <?= Html::a(
-                        Yii::t('BbbModule.base', 'All sessions'),
-                        $urlAll,
-                        ['class' => 'btn btn-sm ' . ($viewMode === 'all' ? 'btn-primary' : 'btn-outline-primary')]
-                    ) ?>
+        </div>
+
+        <?php if ($showFilterBar): ?>
+        <div class="card-body d-flex align-items-center flex-wrap gap-2 bbb-sessions-filter" role="group"
+            aria-label="<?= Html::encode(Yii::t('BbbModule.base', 'Filter sessions')) ?>">
+
+            <?php if ($containerFilter !== null): ?>
+                <select class="form-select form-select-sm bbb-sessions-select-filter"
+                    aria-label="<?= Html::encode(Yii::t('BbbModule.base', 'Show sessions of')) ?>">
+                    <?php if ($containerFilter['global']): ?>
+                        <?= $containerOption(SessionsFilter::CONTAINER_GLOBAL, Yii::t('BbbModule.base', 'Global sessions')) ?>
+                    <?php endif; ?>
+                    <?= $containerOption(SessionsFilter::CONTAINER_ALL, Yii::t('BbbModule.base', 'All sessions')) ?>
+                    <?php if ($containerFilter['spaces']): ?>
+                        <optgroup label="<?= Html::encode(Yii::t('BbbModule.base', 'Spaces')) ?>">
+                            <?php foreach ($containerFilter['spaces'] as $space): ?>
+                                <?= $containerOption($space->guid, $space->displayName) ?>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                    <?php if ($containerFilter['users']): ?>
+                        <optgroup label="<?= Html::encode(Yii::t('BbbModule.base', 'Profiles')) ?>">
+                            <?php foreach ($containerFilter['users'] as $user): ?>
+                                <?= $containerOption($user->guid, $user->displayName) ?>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                </select>
+            <?php endif; ?>
+
+            <?php if ($showSearch): ?>
+                <form method="get" action="<?= Html::encode($searchUrlParts['path'] ?? '') ?>"
+                    class="bbb-sessions-search" role="search">
+                    <?php foreach ($searchHiddenFields as $name => $value): ?>
+                        <?= Html::hiddenInput($name, $value) ?>
+                    <?php endforeach; ?>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><?= Icon::get('search') ?></span>
+                        <input type="search" name="q" class="form-control" value="<?= Html::encode($filter->q) ?>"
+                            placeholder="<?= Html::encode(Yii::t('BbbModule.base', 'Search…')) ?>"
+                            aria-label="<?= Html::encode(Yii::t('BbbModule.base', 'Search sessions')) ?>">
+                        <?php if ($filter->q !== ''): ?>
+                            <?= Html::a(Icon::get('times'), $filterUrl($filter->with(['q' => ''])), [
+                                'class' => 'btn btn-outline-secondary',
+                                'title' => Yii::t('BbbModule.base', 'Clear search'),
+                                'aria-label' => Yii::t('BbbModule.base', 'Clear search'),
+                            ]) ?>
+                        <?php endif; ?>
+                    </div>
+                </form>
+            <?php endif; ?>
+
+            <?php if ($topicOptions !== []): ?>
+                <select class="form-select form-select-sm bbb-sessions-select-filter"
+                    aria-label="<?= Html::encode(Yii::t('BbbModule.base', 'Topic')) ?>">
+                    <?= $selectOption($filter->with(['topic' => null]), Yii::t('BbbModule.base', 'All topics'), $filter->topic === null) ?>
+                    <?php foreach ($topicOptions as $topicId => $topic): ?>
+                        <?= $selectOption(
+                            $filter->with(['topic' => $topicId]),
+                            $topic['name'] . ' (' . $topic['count'] . ')',
+                            $filter->topic === $topicId
+                        ) ?>
+                    <?php endforeach; ?>
+                </select>
+            <?php endif; ?>
+
+            <?php $resetLink = $filter->isNarrowed() ? Html::a(
+                Icon::get('times') . ' ' . Yii::t('BbbModule.base', 'Reset filters'),
+                $resetUrl,
+                ['class' => 'btn btn-sm btn-link']
+            ) : ''; ?>
+
+            <?php if ($filterButtons !== []): ?>
+                <?php // Full width, so the filter buttons always start on a line of their own ?>
+                <div class="d-flex align-items-center flex-wrap gap-2 w-100">
+                    <?php foreach ($filterButtons as $key => $button): ?>
+                        <?php [$icon, $label, $title] = $buttonTexts[$key]; ?>
+                        <?= Html::a(
+                            Icon::get($icon) . ' ' . Html::encode($label)
+                            . ' <span class="badge rounded-pill bbb-filter-count">' . $button['count'] . '</span>',
+                            $filterUrl($button['toggled']),
+                            [
+                                'class' => 'btn btn-sm rounded-pill ' . ($button['active'] ? 'btn-primary' : 'btn-outline-secondary'),
+                                'title' => $title,
+                                'aria-current' => $button['active'] ? 'true' : null,
+                            ]
+                        ) ?>
+                    <?php endforeach; ?>
+                    <?= $resetLink ?>
                 </div>
+            <?php else: ?>
+                <?= $resetLink ?>
             <?php endif; ?>
 
         </div>
+        <?php endif; ?>
     </div>
 
-    <?php if ($viewMode === 'all'): ?>
+    <?php if ($shownCount === 0): ?>
 
-        <?php
-        $totalCount = count($globalRows) + array_sum(array_map(fn($g) => count($g['rows']), $spaceGroups))
-            + array_sum(array_map(fn($g) => count($g['rows']), $userGroups));
-        ?>
-
-        <?php if ($totalCount === 0): ?>
-            <div class="alert alert-info">
+        <div class="alert alert-info">
+            <?php if ($totalCount > 0 && $filter->isNarrowed()): ?>
+                <?= Yii::t('BbbModule.base', 'No conference sessions match the selected filters.') ?>
+                <?= Html::a(Yii::t('BbbModule.base', 'Reset filters'), $resetUrl, ['class' => 'alert-link']) ?>
+            <?php else: ?>
                 <?= Yii::t('BbbModule.base', 'No conference sessions found.') ?>
-            </div>
-        <?php endif; ?>
-
-        <!-- 1. Globale Sessions -->
-        <div class="card mb-4 bbb-section">
-            <div class="card-header bg-light text-dark">
-                <h2 class="mb-0"><?= Icon::get('globe') ?>     <?= Yii::t('BbbModule.base', 'Global sessions') ?></h2>
-            </div>
-            <div class="card-body bg-white">
-                <?= $renderRows($globalRows) ?>
-            </div>
+                <?php if ($canCreate): ?>
+                    <?= Yii::t('BbbModule.base', 'You can create a new session by clicking the button above.') ?>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
 
-        <!-- 2. Space-Sessions -->
-        <?php if (!empty($spaceGroups)): ?>
-            <?php foreach ($spaceGroups as $group): ?>
-                <div class="card mb-4 bbb-section">
-                    <div class="card-header bg-light text-dark">
-                        <?php $img = $group['container']->getImage(); ?>
-                        <h2 class="mb-0">
-                            <?php if ($img->exists()): ?>
-                                <img src="<?= Html::encode($img->getUrl()) ?>" class="bbb-avatar" alt="">
-                            <?php else: ?>
-                                <?= Icon::get('users') ?>
-                            <?php endif; ?>
-                            <?= Html::encode($group['container']->displayName ?? $group['container']->name ?? '–') ?>
-                        </h2>
-                    </div>
-                    <div class="card-body bg-white">
-                        <?= $renderRows($group['rows']) ?>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
+    <?php elseif ($grouped): ?>
 
-        <!-- 3. User-Sessions -->
-        <?php if (!empty($userGroups)): ?>
-            <?php foreach ($userGroups as $group): ?>
-                <div class="card mb-4 bbb-section">
-                    <div class="card-header bg-light text-dark">
-                        <?php $img = $group['container']->getImage(); ?>
-                        <h2 class="mb-0">
+        <?php foreach ($groups as $group): ?>
+            <?php if (empty($group['rows'])) {
+                continue;
+            } ?>
+            <?php $container = $group['container']; ?>
+            <div class="card mb-4 bbb-section">
+                <div class="card-header bg-light text-dark">
+                    <h2 class="mb-0">
+                        <?php if ($container === null): ?>
+                            <?= Icon::get('globe') ?>
+                            <?= Yii::t('BbbModule.base', 'Global sessions') ?>
+                        <?php else: ?>
+                            <?php $img = $container->getImage(); ?>
                             <?php if ($img->exists()): ?>
                                 <img src="<?= Html::encode($img->getUrl()) ?>" class="bbb-avatar" alt="">
                             <?php else: ?>
-                                <?= Icon::get('user') ?>
+                                <?= Icon::get($container instanceof Space ? 'users' : 'user') ?>
                             <?php endif; ?>
-                            <?= Html::encode($group['container']->displayName ?? $group['container']->username ?? '–') ?>
-                        </h2>
-                    </div>
-                    <div class="card-body bg-white">
-                        <?= $renderRows($group['rows']) ?>
-                    </div>
+                            <?= Html::encode($container->displayName) ?>
+                        <?php endif; ?>
+                    </h2>
                 </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
+                <div class="card-body bg-white">
+                    <?= $renderRows($group['rows']) ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
 
     <?php else: ?>
 
-        <?php if (empty($rows)): ?>
-            <div class="alert alert-info">
-                <?= Yii::t('BbbModule.base', 'No conference sessions found.') ?>
-            </div>
-        <?php endif; ?>
-
-        <div class="row g-3">
-            <?php foreach ($rows as $row): ?>
-                <?= SessionCard::widget([
-                    'session' => $row['model'],
-                    'running' => $row['running'],
-                    'contentContainer' => $this->context->contentContainer,
-                    'highlightId' => $highlightId ?? 0,
-                ]) ?>
-            <?php endforeach; ?>
-        </div>
-
-        <div class="card mt-3 bg-white">
-            <div class="card-body">
-                <?php if (empty($rows)): ?>
-                    <?= Yii::t('BbbModule.base', 'You can create a new session by clicking the button above.') ?>
-                <?php endif; ?>
-            </div>
-        </div>
+        <?= $renderRows($groups[0]['rows'] ?? []) ?>
 
     <?php endif; ?>
 </div>
@@ -210,6 +301,19 @@ $this->registerCss(<<<CSS
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
+}
+.bbb-sessions-filter .bbb-sessions-select-filter {
+    width: auto;
+    max-width: 100%;
+}
+.bbb-sessions-filter .bbb-sessions-search {
+    flex: 0 1 16rem;
+    min-width: 10rem;
+}
+.bbb-sessions-filter .bbb-filter-count {
+    background-color: rgba(127, 127, 127, 0.25);
+    color: inherit;
+    margin-left: 0.125rem;
 }
 CSS);
 
@@ -227,6 +331,26 @@ $this->registerJs(<<<JS
             block: 'center'
         });
     }
+
+    // Each option of the container and topic dropdowns holds the URL of its filtered list
+    document.querySelectorAll('.bbb-sessions-select-filter').forEach(function (select) {
+        select.addEventListener('change', function () {
+            humhub.require('client').redirect(this.value);
+        });
+    });
+
+    // Search via PJAX like the other filters; an empty search term is left out of the URL
+    document.querySelectorAll('.bbb-sessions-search').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const params = new URLSearchParams(new FormData(form));
+            if (!params.get('q').trim()) {
+                params.delete('q');
+            }
+            const query = params.toString();
+            humhub.require('client').redirect(form.getAttribute('action') + (query ? '?' + query : ''));
+        });
+    });
 JS
     ,
     \yii\web\View::POS_READY

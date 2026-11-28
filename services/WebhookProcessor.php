@@ -283,6 +283,7 @@ class WebhookProcessor
             return;
         }
 
+        Yii::createObject(SessionService::class)->clearRecordingsCache($session);
         RecordingReady::notifyModerators($session);
     }
 
