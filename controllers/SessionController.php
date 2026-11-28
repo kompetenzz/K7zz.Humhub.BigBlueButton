@@ -102,7 +102,7 @@ class SessionController extends BaseContentController
 
         if ($form->load(Yii::$app->request->post()) && $form->save()) {
             $this->view->success(Yii::t('BbbModule.base', 'Session created.'));
-            return $this->redirect([$this->getUrl('/bbb/sessions'), 'highlight' => $form->id]);
+            return $this->redirect($this->getUrl('/bbb/session/' . $form->name));
         }
         return $this->render('edit', ['model' => $form]);
     }
@@ -169,7 +169,7 @@ class SessionController extends BaseContentController
     }
 
     /**
-     * Quits a session and redirects to the session list.
+     * Quits a session and redirects to the session detail page.
      * @param int|null $id
      * @return \yii\web\Response
      * @throws NotFoundHttpException
@@ -178,7 +178,7 @@ class SessionController extends BaseContentController
     {
         $session = $this->svc->get($id)
             ?? throw new NotFoundHttpException(Yii::t('BbbModule.base', 'Session with Id {id} not found.', ['id' => $id]));
-        return $this->redirect($this->getUrl("/bbb/sessions?highlight={$session->id}"));
+        return $this->redirect($session->getUrl());
 
     }
 

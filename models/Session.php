@@ -79,8 +79,10 @@ class Session extends ContentActiveRecord
 
     public function getUrl()
     {
-        $relUrl = '/bbb/sessions?highlight=' . $this->id;
-        return $this->content->container ? $this->content->container->createUrl($relUrl) : \yii\helpers\Url::to($relUrl);
+        $route = '/bbb/session/index';
+        return $this->content->container
+            ? $this->content->container->createUrl($route, ['id' => $this->id])
+            : Url::to([$route, 'id' => $this->id]);
     }
 
     /**
