@@ -107,6 +107,7 @@ return [
     'Not used if using permission system.' => 'Nicht verwendet, wenn das Berechtigungssystem verwendet wird.',
     'Notes' => 'Notizen',
     'Notify invited users when this session is started. Users can manage their notification preferences individually in their HumHub account settings.' => 'Eingeladene Nutzer*innen werden benachrichtigt, wenn diese Sitzung gestartet wird. Jede*r Nutzer*in kann seine/ihre Benachrichtigungseinstellungen individuell in den HumHub-Kontoeinstellungen verwalten.',
+    'Offline' => 'Offline',
     'Only lowercase letters, numbers and hyphens are allowed.' => 'Es sind nur Kleinbuchstaben, Zahlen und Bindestriche erlaubt.',
     'Optional background image for user cameras. Recommended size: at least 800x600px.' => 'Optionales Hintergrundbild für Benutzerkameras. Empfohlene Größe: mindestens 800x600px.',
     'Optional detailed description of the session and it\'s purpose.' => 'Optionale detaillierte Beschreibung der Sitzung und ihres Zwecks.',

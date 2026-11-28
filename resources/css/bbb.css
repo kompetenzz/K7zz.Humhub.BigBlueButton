@@ -463,3 +463,93 @@ label div.hint-block {
 .bbb-live-stat.text-danger {
     font-weight: 600;
 }
+
+/* --- Session tiles (sessions overview) --- */
+/* The whole tile links to the detail page via .stretched-link on the title */
+.bbb-session-tile {
+    transition: box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+
+.bbb-session-tile:hover,
+.bbb-session-tile:focus-within {
+    border-color: var(--bs-primary, #435f6f);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+}
+
+.bbb-session-tile:hover .card-title .stretched-link,
+.bbb-session-tile .card-title .stretched-link:focus-visible {
+    color: var(--bs-link-color, var(--bs-primary)) !important;
+    text-decoration: underline !important;
+}
+
+/* Keyboard focus: outline the whole tile instead of just the title */
+.bbb-session-tile .stretched-link:focus-visible {
+    outline: none;
+}
+
+.bbb-session-tile:has(.stretched-link:focus-visible) {
+    outline: 2px solid var(--bs-primary, #435f6f);
+    outline-offset: 2px;
+}
+
+/* Interactive elements must sit above the stretched link to stay clickable */
+.bbb-session-tile .bbb-tile-actions .btn,
+.bbb-session-tile .card-body a:not(.stretched-link),
+.bbb-session-tile .topic-label-list > * {
+    position: relative;
+    z-index: 2;
+}
+
+.bbb-tile-status {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.bbb-tile-status .badge {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Counterpart of the "Live" badge: muted, static hollow dot */
+.bbb-offline-badge {
+    background-color: rgba(0, 0, 0, 0.55);
+    color: #fff;
+}
+
+.bbb-live-dot--off {
+    box-sizing: border-box;
+    background: transparent;
+    border: 1.5px solid currentColor;
+    animation: none;
+}
+
+.bbb-tile-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.bbb-tile-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bbb-tile-primary .btn {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bbb-session-tile {
+        transition: none;
+    }
+
+    .bbb-session-tile:hover,
+    .bbb-session-tile:focus-within {
+        transform: none;
+    }
+}

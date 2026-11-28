@@ -48,7 +48,7 @@ $renderRows = function (array $rows) use ($highlightId, $contextContainer): stri
     if (empty($rows)) {
         return '<p class="text-muted">' . Yii::t('BbbModule.base', 'No sessions.') . '</p>';
     }
-    $html = '<div class="row g-3 align-items-start">';
+    $html = '<div class="row g-3">';
     foreach ($rows as $row) {
         $container = $contextContainer ?? ($row['model']->content->container ?? null);
         $html .= SessionCard::widget([
@@ -177,7 +177,7 @@ $renderRows = function (array $rows) use ($highlightId, $contextContainer): stri
             </div>
         <?php endif; ?>
 
-        <div class="row g-3 align-items-start">
+        <div class="row g-3">
             <?php foreach ($rows as $row): ?>
                 <?= SessionCard::widget([
                     'session' => $row['model'],

@@ -12,17 +12,21 @@ use k7zz\humhub\bbb\widgets\LiveStats;
 /* @var $imageUrl string */
 /* @var $top bool If we are in list context or as a fullpage view */
 /* @var $linkUrl string|null URL to wrap image and title with, or null */
+/* @var $stretchedLink bool|null Stretch the title link over the whole card instead of wrapping the image */
+/* @var $stateIcons bool|null Show running/stopped icons next to the title (default true) */
 
 $headingTag = $top ? 'h1' : 'h4';
+$stretchedLink = !empty($linkUrl) && !empty($stretchedLink);
+$stateIcons = $stateIcons ?? true;
 
 ?>
 
 
-<?php if (!empty($linkUrl)): ?>
+<?php if (!empty($linkUrl) && !$stretchedLink): ?>
     <a href="<?= Html::encode($linkUrl) ?>">
     <?php endif; ?>
     <img class="card-img-top" alt="<?= Html::encode($session->title) ?>" src="<?= Html::encode($imageUrl) ?>" />
-    <?php if (!empty($linkUrl)): ?>
+    <?php if (!empty($linkUrl) && !$stretchedLink): ?>
     </a>
 <?php endif; ?>
 
@@ -30,7 +34,7 @@ $headingTag = $top ? 'h1' : 'h4';
     <?= Html::beginTag($headingTag, ['class' => 'card-title']) ?>
     <?php if (!empty($linkUrl)): ?>
         <a href="<?= Html::encode($linkUrl) ?>"
-            class="text-body text-decoration-none"><?= Html::encode($session->title) ?></a>
+            class="text-body text-decoration-none<?= $stretchedLink ? ' stretched-link' : '' ?>"><?= Html::encode($session->title) ?></a>
     <?php else: ?>
         <?= Html::encode($session->title) ?>
     <?php endif; ?>
@@ -40,14 +44,16 @@ $headingTag = $top ? 'h1' : 'h4';
         </span>
     <?php endif; ?>
     <span class="float-end">
-        <span class="text-success bbb-running" style="display: <?= $running ? '' : 'none' ?>;"
-            title="<?= Yii::t('BbbModule.base', 'Running') ?>">
-            <?= Icon::get('play') ?>
-        </span>
-        <span class="text-warning bbb-waiting" style="display: <?= $running ? 'none' : '' ?>;"
-            title="<?= Yii::t('BbbModule.base', 'Stopped') ?>">
-            <?= Icon::get('pause') ?>
-        </span>
+        <?php if ($stateIcons): ?>
+            <span class="text-success bbb-running" style="display: <?= $running ? '' : 'none' ?>;"
+                title="<?= Yii::t('BbbModule.base', 'Running') ?>">
+                <?= Icon::get('play') ?>
+            </span>
+            <span class="text-warning bbb-waiting" style="display: <?= $running ? 'none' : '' ?>;"
+                title="<?= Yii::t('BbbModule.base', 'Stopped') ?>">
+                <?= Icon::get('pause') ?>
+            </span>
+        <?php endif; ?>
         <?php if ($session->isModerator()): ?>
             <span class="text-info"
                 title="<?= Yii::t('BbbModule.base', 'You are moderator') ?>"><?= Icon::get('key') ?></span>
