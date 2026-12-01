@@ -2,12 +2,11 @@
 
 namespace k7zz\humhub\bbb\notifications;
 
+use humhub\helpers\Html;
 use humhub\modules\notification\components\BaseNotification;
 use humhub\modules\user\models\User;
 use k7zz\humhub\bbb\models\SessionMeetingChat;
-use k7zz\humhub\bbb\models\SessionUser;
 use Yii;
-use humhub\helpers\Html;
 
 /**
  * Notifies session moderators when a chat message is received (off-meeting or live).
@@ -50,8 +49,11 @@ class ChatMsgReceived extends BaseNotification
     /**
      * Notify all moderators of the chat's session about a new chat message.
      *
-     * Covers: explicit bbb_session_user moderators, session creator, profile container owner.
-     * No notification is sent if $originator is null (anonymous BBB participant).
+     * Recipients are Session::getModerators(): explicit bbb_session_user moderators
+     * plus moderators by permission (ManageSession) — global admins on global sessions,
+     * space owner/admins on space sessions, the profile owner on profile sessions.
+     * No notification is sent if $originator is null (anonymous BBB participant);
+     * the originator is also excluded by sendBulk itself.
      */
     public static function notifyModerators(SessionMeetingChat $chat, ?User $originator): void
     {
@@ -63,39 +65,9 @@ class ChatMsgReceived extends BaseNotification
             return;
         }
 
-        $notification = static::instance()
+        static::instance()
             ->from($originator)
-            ->about($chat);
-
-        // Explicit moderators listed in bbb_session_user
-        $moderatorQuery = User::find()
-            ->innerJoin('bbb_session_user su', 'su.user_id = user.id')
-            ->where(['su.session_id' => $session->id, 'su.role' => 'moderator']);
-        $notification->sendBulk($moderatorQuery);
-
-        $alreadyNotifiedIds = array_column(
-            SessionUser::find()
-                ->select('user_id')
-                ->where(['session_id' => $session->id, 'role' => 'moderator'])
-                ->asArray()->all(),
-            'user_id'
-        );
-
-        // Session creator (content author)
-        $creator = $session->content->createdBy ?? null;
-        if ($creator && $creator->id !== $originator->id && !in_array($creator->id, $alreadyNotifiedIds, true)) {
-            $notification->send($creator);
-            $alreadyNotifiedIds[] = $creator->id;
-        }
-
-        // Profile container owner (User container only)
-        $owner = $session->content->container;
-        if (
-            $owner instanceof User
-            && $owner->id !== $originator->id
-            && !in_array($owner->id, $alreadyNotifiedIds, true)
-        ) {
-            $notification->send($owner);
-        }
+            ->about($chat)
+            ->sendBulk($session->getModerators());
     }
 }

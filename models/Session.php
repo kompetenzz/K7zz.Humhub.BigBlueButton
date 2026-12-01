@@ -318,6 +318,31 @@ class Session extends ContentActiveRecord
     }
 
     /**
+     * All users responsible for this session: the explicitly selected moderators
+     * (bbb_session_user role=moderator) plus everyone holding the ManageSession
+     * permission for the session's container — global admins on global sessions,
+     * space owner/admins on space sessions, the profile owner on profile sessions.
+     *
+     * Deliberately excludes users who may moderate only because "Join can moderate"
+     * is enabled (join_can_moderate) — those are covered by isModerator() instead.
+     *
+     * Single source of truth for notifications (ChatMsgReceived, RecordingReady,
+     * WebhookMissing) and for the moderator display on tile/details (getDisplayedModerators()).
+     */
+    public function getModerators(): ActiveQuery
+    {
+        return User::find()->where(['or',
+            ['in', User::tableName() . '.id',
+                SessionUser::find()->select('user_id')->where([
+                    'session_id' => $this->id,
+                    'role' => self::ROLE_NAMES['moderator'],
+                ])],
+            ['in', User::tableName() . '.id',
+                $this->findPermissionModerators()->select(User::tableName() . '.id')],
+        ]);
+    }
+
+    /**
      * Whether "Show moderators" shows the note "all invitees" instead of names,
      * because everybody who may join also moderates ("Join can moderate").
      */
@@ -328,8 +353,7 @@ class Session extends ContentActiveRecord
 
     /**
      * Moderators to list on the session page and tile ("Show moderators"):
-     * the specifically selected moderators if there are any, otherwise everybody
-     * moderating by HumHub permission (Administer sessions).
+     * all responsible users (see getModerators()).
      *
      * Empty if the option is off or with "Join can moderate" (see showsAllInviteesAsModerators()).
      * Disabled and deleted accounts are skipped.
@@ -342,12 +366,7 @@ class Session extends ContentActiveRecord
             return [];
         }
 
-        $hasExplicitModerators = SessionUser::find()
-            ->where(['session_id' => $this->id, 'role' => self::ROLE_NAMES['moderator']])
-            ->exists();
-        $query = $hasExplicitModerators ? $this->getModeratorUsers() : $this->findPermissionModerators();
-
-        return $query
+        return $this->getModerators()
             ->joinWith('profile')
             ->andWhere([User::tableName() . '.status' => User::STATUS_ENABLED])
             ->orderBy(['profile.firstname' => SORT_ASC, 'profile.lastname' => SORT_ASC, User::tableName() . '.username' => SORT_ASC])

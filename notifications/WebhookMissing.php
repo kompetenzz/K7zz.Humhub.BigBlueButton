@@ -48,6 +48,11 @@ class WebhookMissing extends BaseNotification
             ]);
     }
 
+    /**
+     * Notify all moderators of the session that BBB webhook events are missing.
+     * Recipients are Session::getModerators() (explicit + by permission).
+     * Uses the session creator as the display originator (automated event).
+     */
     public static function notifyModerators(Session $session): void
     {
         $creator = $session->content->createdBy ?? null;
@@ -55,26 +60,9 @@ class WebhookMissing extends BaseNotification
             return;
         }
 
-        $notification = static::instance()->from($creator)->about($session);
-        $notifiedIds = [];
-
-        $moderators = User::find()
-            ->innerJoin('bbb_session_user su', 'su.user_id = user.id')
-            ->where(['su.session_id' => $session->id, 'su.role' => 'moderator'])
-            ->all();
-        foreach ($moderators as $user) {
-            $notification->send($user);
-            $notifiedIds[] = $user->id;
-        }
-
-        if (!in_array($creator->id, $notifiedIds, true)) {
-            $notification->send($creator);
-            $notifiedIds[] = $creator->id;
-        }
-
-        $owner = $session->content->container;
-        if ($owner instanceof User && !in_array($owner->id, $notifiedIds, true)) {
-            $notification->send($owner);
-        }
+        static::instance()
+            ->from($creator)
+            ->about($session)
+            ->sendBulk($session->getModerators());
     }
 }

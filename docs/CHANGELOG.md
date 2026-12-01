@@ -1,3 +1,7 @@
+## v1.19.5
+### Changed
+- **Unified "moderators" for notifications and display**: New `Session::getModerators()` returns all users responsible for a session — the explicitly selected moderators (`bbb_session_user` role *moderator*) plus everyone holding the *Administer conference sessions* permission for the session's container (global admins on global sessions, space owner/admins on space sessions, the profile owner on profile sessions). Users who may moderate only because *Join can moderate* (`join_can_moderate`) is enabled are deliberately not included. All session notifications (`ChatMsgReceived`, `RecordingReady`, `WebhookMissing`) are now sent to exactly this set via a single bulk send; the previous implicit recipients (session creator, profile container owner) are removed, so the creator is only notified if they are a moderator themselves. The moderator badges on the session page and tile (*Show moderators*) now list the same unified set instead of either the explicit list or, if empty, only the permission holders.
+
 ## v1.19.4
 ### New
 - **Session tiles with status and actions**: The tiles in the sessions overview now show a status badge on the image (*Live* with a pulsing dot, *Offline* with a static hollow dot) and a footer with a *Start*, *Enter waitingroom* or *Join now* button depending on meeting state and permissions, an edit button for session managers, a chat icon linking straight to the session chat (if the chat is enabled for the session) and a details button. Badge and buttons switch automatically when a meeting starts or ends.
