@@ -28,34 +28,40 @@ use BigBlueButton\Enum\Role;
 /**
  * Class JoinMeetingParametersTest.
  *
- * @method string    getFullName()
- * @method $this     setFullName(string $fullName)
- * @method string    getMeetingID()
- * @method $this     setMeetingID(string $id)
- * @method int       getCreateTime()
- * @method $this     setCreateTime(int $createTime)
- * @method string    getUserID()
- * @method $this     setUserID(string $userID)
- * @method string    getWebVoiceConf()
- * @method $this     setWebVoiceConf(string $webVoiceConf)
- * @method string    getDefaultLayout()
- * @method $this     setDefaultLayout(string $defaultLayout)
- * @method string    getAvatarURL()
- * @method $this     setAvatarURL(string $avatarURL)
- * @method bool|null isRedirect()
- * @method $this     setRedirect(bool $redirect)
- * @method string    getErrorRedirectUrl()
- * @method $this     setErrorRedirectUrl(string $errorRedirectUrl)
- * @method bool|null isGuest()
- * @method $this     setGuest(bool $guest)
- * @method string    getRole()
- * @method $this     setRole(Role $role)
- * @method bool|null isExcludeFromDashboard()
- * @method $this     setExcludeFromDashboard(bool $excludeFromDashboard)
- * @method string    getEnforceLayout()
- * @method $this     setEnforceLayout(MeetingLayout $enforceLayout)
- * @method string    getWebcamBackgroundURL()
- * @method $this     setWebcamBackgroundURL(string $webcamBackgroundURL)
+ * @method string      getFullName()
+ * @method $this       setFullName(string $fullName)
+ * @method string      getMeetingID()
+ * @method $this       setMeetingID(string $id)
+ * @method int|null    getCreateTime()
+ * @method $this       setCreateTime(int $createTime)
+ * @method string|null getUserID()
+ * @method $this       setUserID(string $userID)
+ * @method string|null getWebVoiceConf()
+ * @method $this       setWebVoiceConf(string $webVoiceConf)
+ * @method string|null getAvatarURL()
+ * @method $this       setAvatarURL(string $avatarURL)
+ * @method bool|null   isRedirect()
+ * @method $this       setRedirect(bool $redirect)
+ * @method string|null getErrorRedirectUrl()
+ * @method $this       setErrorRedirectUrl(string $errorRedirectUrl)
+ * @method bool|null   isGuest()
+ * @method $this       setGuest(bool $guest)
+ * @method Role        getRole()
+ * @method $this       setRole(Role $role)
+ * @method bool|null   isExcludeFromDashboard()
+ * @method $this       setExcludeFromDashboard(bool $excludeFromDashboard)
+ * @method string|null getEnforceLayout()
+ * @method $this       setEnforceLayout(MeetingLayout $enforceLayout)
+ * @method string|null getWebcamBackgroundURL()
+ * @method $this       setWebcamBackgroundURL(string $webcamBackgroundURL)
+ * @method bool|null   isBot()
+ * @method $this       setBot(bool $bot)
+ * @method string|null getLogoutURL()
+ * @method $this       setLogoutURL(string $logoutURL)
+ * @method string|null getFirstName()
+ * @method $this       setFirstName(string $firstName)
+ * @method string|null getLastName()
+ * @method $this       setLastName(string $lastName)
  */
 class JoinMeetingParameters extends UserDataParameters
 {
@@ -70,8 +76,30 @@ class JoinMeetingParameters extends UserDataParameters
     protected ?bool $excludeFromDashboard = null;
     protected ?MeetingLayout $enforceLayout = null;
     protected ?string $webcamBackgroundURL = null;
+    protected ?string $logoutURL = null;
+    protected ?string $firstName = null;
+    protected ?string $lastName = null;
+    protected ?bool $bot = null;
 
     public function __construct(protected string $meetingID, protected string $fullName, protected Role $role)
     {
+    }
+
+    /**
+     * @deprecated Removed in BBB 3.0 — use addUserData('bbb_default_layout', ...) instead; will be removed in 8.0.
+     */
+    public function getDefaultLayout(): ?string
+    {
+        return $this->defaultLayout;
+    }
+
+    /**
+     * @deprecated Removed in BBB 3.0 — use addUserData('bbb_default_layout', ...) instead; will be removed in 8.0.
+     */
+    public function setDefaultLayout(string $defaultLayout): self
+    {
+        $this->defaultLayout = $defaultLayout;
+
+        return $this;
     }
 }

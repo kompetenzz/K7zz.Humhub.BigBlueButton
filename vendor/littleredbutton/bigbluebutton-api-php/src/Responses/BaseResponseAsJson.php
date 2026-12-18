@@ -43,7 +43,7 @@ abstract class BaseResponseAsJson
         $this->data = json_decode($rawJson);
     }
 
-    public function getRawJson(): string
+    public function getRawJson(): string|false
     {
         return json_encode($this->data);
     }
@@ -53,7 +53,7 @@ abstract class BaseResponseAsJson
      */
     public function getRawArray(): array
     {
-        return json_decode(json_encode($this->data), true);
+        return json_decode(json_encode($this->data, \JSON_THROW_ON_ERROR), true);
     }
 
     public function getMessage(): string

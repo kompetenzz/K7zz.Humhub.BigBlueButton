@@ -70,7 +70,8 @@ class SessionForm extends Model
     public bool $showModerators = false;
     public bool $showInSidebar = false;
     public bool $isSpaceDefault = false;
-    public string $layout = Layouts::CUSTOM_LAYOUT;
+    /** Default depends on the configured BBB version, see init() */
+    public string $layout = '';
 
     // pdf Presentation - an uploaded file in PDF format
     public ?int $presentation_file_id = null; // DB ref
@@ -104,6 +105,10 @@ class SessionForm extends Model
     public function init()
     {
         parent::init();
+
+        if ($this->layout === '') {
+            $this->layout = Layouts::defaultLayout();
+        }
 
         // Nur beim Anlegen (id == null) vorschlagen
         if ($this->id == null) {
@@ -191,7 +196,8 @@ class SessionForm extends Model
         $model->integrateBbbChat = (bool) $session->integrate_bbb_chat;
         $model->contentContainer = $session->content->container;
         $model->creatorId = $session->creator_user_id;
-        $model->layout = $session->layout;
+        // A layout of the other BBB version is shown as the current version's default
+        $model->layout = Layouts::normalize($session->layout);
         $model->showInSidebar = (bool) $session->show_in_sidebar;
         $model->isSpaceDefault = (bool) $session->is_space_default;
         $model->notifyOnStart = (bool) $session->notify_on_start;

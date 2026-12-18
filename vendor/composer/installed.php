@@ -1,8 +1,8 @@
 <?php return array(
     'root' => array(
         'name' => 'k7zz/humhub-bbb',
-        'pretty_version' => '1.0.0+no-version-set',
-        'version' => '1.0.0.0',
+        'pretty_version' => '1.19.3',
+        'version' => '1.19.3.0',
         'reference' => null,
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
@@ -20,8 +20,8 @@
             'dev_requirement' => false,
         ),
         'k7zz/humhub-bbb' => array(
-            'pretty_version' => '1.0.0+no-version-set',
-            'version' => '1.0.0.0',
+            'pretty_version' => '1.19.3',
+            'version' => '1.19.3.0',
             'reference' => null,
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
@@ -29,9 +29,9 @@
             'dev_requirement' => false,
         ),
         'littleredbutton/bigbluebutton-api-php' => array(
-            'pretty_version' => '6.1.0',
-            'version' => '6.1.0.0',
-            'reference' => '7a7f832b521f101b66607789d2a7efbddf138a31',
+            'pretty_version' => '6.3.1',
+            'version' => '6.3.1.0',
+            'reference' => '436ecca0ec99e9f288901e30f178706eec69fc8e',
             'type' => 'library',
             'install_path' => __DIR__ . '/../littleredbutton/bigbluebutton-api-php',
             'aliases' => array(),

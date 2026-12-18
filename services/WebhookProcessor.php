@@ -2,8 +2,6 @@
 
 namespace k7zz\humhub\bbb\services;
 
-use BigBlueButton\BigBlueButton;
-use BigBlueButton\Parameters\SendChatMessageParameters;
 use humhub\modules\user\models\User;
 use k7zz\humhub\bbb\models\Session;
 use k7zz\humhub\bbb\models\SessionMeeting;
@@ -20,16 +18,6 @@ use Yii;
  */
 class WebhookProcessor
 {
-    private BigBlueButton $bbb;
-
-    public function __construct()
-    {
-        $settings = Yii::$app->getModule('bbb')->settings;
-        $baseUrl  = rtrim($settings->get('bbbUrl') ?? '', '/') . '/';
-        $secret   = $settings->get('bbbSecret') ?? '';
-        $this->bbb = new BigBlueButton($baseUrl, $secret);
-    }
-
     /**
      * Dispatches a single BBB event array (one element of the outer events array).
      */
@@ -61,6 +49,11 @@ class WebhookProcessor
             'rap-publish-ended'            => $this->onRecordingPublished($internalId, $externalId),
             default                        => null,
         };
+
+        // BBB accepts chat messages only once somebody is in the meeting
+        if ($type === 'user-joined') {
+            $this->injectPendingMessages($internalId);
+        }
     }
 
     public function onMeetingStarted(string $internalId, ?string $externalId): ?SessionMeeting
@@ -287,21 +280,22 @@ class WebhookProcessor
         RecordingReady::notifyModerators($session);
     }
 
-    public function injectPendingMessages(Session $session, SessionMeeting $meeting): void
+    /**
+     * Sends the HumHub chat messages queued for the meeting's session into BBB,
+     * see SessionService::injectPendingMessages().
+     * @return int number of messages sent
+     */
+    public function injectPendingMessages(string $internalId): int
     {
-        $pending = SessionMeetingChat::findPendingForSession($session->id)->all();
-
-        foreach ($pending as $chat) {
-            $userName = ($chat->sender_name . SessionMeetingChat::BBB_MSG_SUFFIX) ?: 'von extern';
-            $params   = new SendChatMessageParameters($session->uuid, $chat->message, $userName);
-            $result   = $this->bbb->getSendChatMessage($params);
-            if ($result->success()) {
-                $chat->session_meeting_id = $meeting->id;
-                $chat->sent_at            = time();
-                $chat->save();
-            } else {
-                Yii::error("BBB inject message failed for session {$session->name}: " . $result->getMessage(), 'bbb');
-            }
+        $meeting = SessionMeeting::findByInternalId($internalId);
+        if ($meeting === null || $meeting->ended_at !== null) {
+            return 0;
         }
+        $session = Session::findOne($meeting->session_id);
+        $chatEnabled = (bool) (Yii::$app->getModule('bbb')->settings->get('integrateBbbChat') ?? false);
+        if ($session === null || !$chatEnabled || !$session->integrate_bbb_chat) {
+            return 0;
+        }
+        return Yii::createObject(SessionService::class)->injectPendingMessages($session, $meeting);
     }
 }

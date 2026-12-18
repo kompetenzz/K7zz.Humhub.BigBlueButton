@@ -1,6 +1,7 @@
 <?php
 namespace k7zz\humhub\bbb\models\forms;
 
+use k7zz\humhub\bbb\Module;
 use yii\base\Model;
 use Yii;
 
@@ -15,12 +16,20 @@ use Yii;
  *
  * @property string $bbbUrl     The BBB server URL
  * @property string $bbbSecret  The shared secret for BBB
+ * @property int    $bbbVersion Major version of the BBB server (3 or 4)
  */
 class SettingsForm extends SettingsBase
 {
     public string $bbbUrl = '';
     /** @var string  Security salt / secret from BBB configuration */
     public string $bbbSecret = '';
+    /**
+     * Major version of the BBB server, see Module::getBbbVersion().
+     * Not typed as int, the posted form value is a string.
+     *
+     * @var int|string
+     */
+    public $bbbVersion = Module::BBB_VERSION_3;
     public bool $integrateBbbChat = false;
 
     /**
@@ -32,6 +41,8 @@ class SettingsForm extends SettingsBase
             [['bbbUrl', 'bbbSecret'], 'required'],
             ['bbbUrl', 'url', 'defaultScheme' => 'https'],
             ['bbbSecret', 'string', 'max' => 255],
+            ['bbbVersion', 'default', 'value' => Module::BBB_VERSION_3],
+            ['bbbVersion', 'in', 'range' => Module::BBB_VERSIONS],
             ['integrateBbbChat', 'boolean'],
         ], parent::rules());
     }
@@ -44,6 +55,7 @@ class SettingsForm extends SettingsBase
         return array_merge([
             'bbbUrl'           => Yii::t('BbbModule.config', 'Server URL'),
             'bbbSecret'        => Yii::t('BbbModule.config', 'Shared Secret'),
+            'bbbVersion'       => Yii::t('BbbModule.config', 'BigBlueButton version'),
             'integrateBbbChat' => Yii::t('BbbModule.config', 'Enable session chat'),
         ], parent::attributeLabels());
     }
@@ -59,6 +71,7 @@ class SettingsForm extends SettingsBase
         parent::init();
         $this->bbbUrl          = $this->settings->get('bbbUrl') ?? '';
         $this->bbbSecret       = $this->settings->get('bbbSecret') ?? '';
+        $this->bbbVersion      = Yii::$app->getModule('bbb')->getBbbVersion();
         $this->integrateBbbChat = (bool) ($this->settings->get('integrateBbbChat') ?? false);
     }
 
@@ -76,6 +89,7 @@ class SettingsForm extends SettingsBase
         }
         $this->settings->set('bbbUrl', $this->bbbUrl);
         $this->settings->set('bbbSecret', $this->bbbSecret);
+        $this->settings->set('bbbVersion', (int) $this->bbbVersion);
         $this->settings->set('integrateBbbChat', $this->integrateBbbChat);
         return true;
     }

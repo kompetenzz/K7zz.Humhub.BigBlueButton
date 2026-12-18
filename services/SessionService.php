@@ -7,6 +7,8 @@ use k7zz\humhub\bbb\models\SessionMeetingChat;
 use k7zz\humhub\bbb\notifications\WebhookMissing;
 use Yii;
 use BigBlueButton\BigBlueButton;
+use BigBlueButton\Core\InlinePresentation;
+use BigBlueButton\Enum\HashingAlgorithm;
 use BigBlueButton\Exceptions\NetworkException;
 use BigBlueButton\Parameters\{
     CreateMeetingParameters,
@@ -22,6 +24,8 @@ use BigBlueButton\Parameters\{
     UpdateRecordingsParameters
 };
 use k7zz\humhub\bbb\models\RecordingFormat;
+use k7zz\humhub\bbb\enums\Layouts;
+use k7zz\humhub\bbb\Module;
 use BigBlueButton\Enum\Role;
 use humhub\modules\content\components\ContentContainerActiveRecord;
 use humhub\modules\topic\models\Topic;
@@ -55,6 +59,14 @@ class SessionService
     // The probe user's credentials are reused as long as they work, so that not
     // every probe registers another (hidden) user in the meeting
     private const PROBE_CREDENTIALS_SECONDS = 43200;
+    // userdata of the probe user, the BBB 4 probe looks for it (see probeUserMetadata())
+    private const PROBE_USERDATA = 'humhubprobe';
+    // BBB 4: akka-apps stores a registered user asynchronously, so a probe user that
+    // isn't found right after the join is looked up once more after this delay
+    private const PROBE_RECHECK_DELAY = 2;
+    // Lock while queued chat messages are sent to BBB, see injectPendingMessages()
+    private const CHAT_INJECT_LOCK_SECONDS = 60;
+    private const CHAT_INJECT_RETRY_DELAY = 1;
     private const RECORDINGS_CACHE_SECONDS = 300;
     // After a failed recordings request, BBB isn't asked again for this long
     private const RECORDINGS_RETRY_SECONDS = 60;
@@ -72,16 +84,24 @@ class SessionService
     private string $serverRoot;
 
     /**
+     * @var int Major version of the BBB server, see Module::getBbbVersion()
+     */
+    private int $bbbVersion;
+
+    /**
      * Initializes the BBB API client using module settings.
      */
     public function __construct()
     {
         /* ---------- Settings laden ---------- */
-        $settings = Yii::$app->getModule('bbb')->settings;
+        /** @var Module $module */
+        $module = Yii::$app->getModule('bbb');
+        $settings = $module->settings;
         $baseUrl = rtrim($settings->get('bbbUrl') ?? '', '/') . '/';
         $secret = $settings->get('bbbSecret') ?? '';
 
-        $this->bbb = new BigBlueButton($baseUrl, $secret);
+        $this->bbb = new BigBlueButton($baseUrl, $secret, null, HashingAlgorithm::SHA_256);
+        $this->bbbVersion = $module->getBbbVersion();
         $parts = parse_url($baseUrl) ?: [];
         $this->serverRoot = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '')
             . (isset($parts['port']) ? ':' . $parts['port'] : '');
@@ -206,7 +226,7 @@ class SessionService
                 $response = $this->bbb->getRecordings($params);
             } catch (\Throwable $e) {
                 $response = null;
-                Yii::warning('BBB-GetRecordings for the sessions overview failed: ' . $e->getMessage(), 'bbb');
+                Yii::warning('BBB-GetRecordings for the sessions overview failed: ' . self::errorText($e), 'bbb');
             }
             if (!$response || !$response->success()) {
                 Yii::$app->cache->set('bbb:recordings_unavailable', true, self::RECORDINGS_RETRY_SECONDS);
@@ -418,7 +438,7 @@ class SessionService
      * (e.g. after an akka-apps restart or a lost "meeting ended" event). Joining then
      * fails inside the client ("Ooops...", akka-apps logs "Meeting not found").
      * Only the client's own session check reveals this, so a hidden probe user fetches
-     * the client settings exactly like the HTML5 client does.
+     * data the way the HTML5 client does (see probeSession()).
      * @return bool|null true = usable, false = lost in akka-apps, null = inconclusive
      *                   (e.g. BBB < 3.0 without that endpoint, network problems)
      */
@@ -427,7 +447,7 @@ class SessionService
         $credentialsKey = 'bbb_probe_credentials_' . $session->uuid;
         $credentials = Yii::$app->cache->get($credentialsKey);
         if (is_array($credentials)) {
-            if ($this->probeClientSettings($session, $credentials) === true) {
+            if ($this->probeSession($session, $credentials) === true) {
                 return true;
             }
             // The credentials may just be stale (e.g. from an earlier meeting),
@@ -439,7 +459,13 @@ class SessionService
         if ($credentials === null) {
             return null;
         }
-        $usable = $this->probeClientSettings($session, $credentials);
+        $usable = $this->probeSession($session, $credentials);
+        if ($usable === false && $this->bbbVersion >= Module::BBB_VERSION_4) {
+            // A false result ends the meeting, so make sure akka-apps wasn't just slow
+            // to store the probe user
+            sleep(self::PROBE_RECHECK_DELAY);
+            $usable = $this->probeSession($session, $credentials);
+        }
         if ($usable === true) {
             Yii::$app->cache->set($credentialsKey, $credentials, self::PROBE_CREDENTIALS_SECONDS);
         }
@@ -456,7 +482,8 @@ class SessionService
             $jp = (new JoinMeetingParameters($session->uuid, self::PROBE_USER_NAME, Role::MODERATOR))
                 ->setUserID('humhub-probe')
                 ->setRedirect(false)
-                ->setExcludeFromDashboard(true);
+                ->setExcludeFromDashboard(true)
+                ->addUserData(self::PROBE_USERDATA, '1');
             $join = (new Client())->get($this->bbb->getJoinMeetingURL($jp), null, [], ['timeout' => self::PROBE_TIMEOUT])->send();
             $xml = $join->isOk ? @simplexml_load_string($join->content) : false;
             $token = $xml ? (string) $xml->session_token : '';
@@ -470,12 +497,26 @@ class SessionService
             }
             return ['token' => $token, 'cookie' => implode('; ', $cookies)];
         } catch (\Throwable $e) {
-            Yii::warning("BBB probe join failed for session {$session->name} ({$session->id}): " . $e->getMessage(), 'bbb');
+            Yii::warning("BBB probe join failed for session {$session->name} ({$session->id}): " . self::errorText($e), 'bbb');
             return null;
         }
     }
 
     /**
+     * Checks the probe user's session the way the HTML5 client of the configured
+     * BBB version does.
+     * @param array{token:string,cookie:string} $credentials
+     * @return bool|null see probeMeetingUsable()
+     */
+    private function probeSession(Session $session, array $credentials): ?bool
+    {
+        return $this->bbbVersion >= Module::BBB_VERSION_4
+            ? $this->probeUserMetadata($session, $credentials)
+            : $this->probeClientSettings($session, $credentials);
+    }
+
+    /**
+     * BBB 3: fetches the client settings.
      * @param array{token:string,cookie:string} $credentials
      * @return bool|null see probeMeetingUsable()
      */
@@ -497,7 +538,47 @@ class SessionService
             }
             return null;
         } catch (\Throwable $e) {
-            Yii::warning("BBB probe failed for session {$session->name} ({$session->id}): " . $e->getMessage(), 'bbb');
+            Yii::warning("BBB probe failed for session {$session->name} ({$session->id}): " . self::errorText($e), 'bbb');
+            return null;
+        }
+    }
+
+    /**
+     * BBB 4 removed /api/rest/clientSettings, so the probe user's own metadata is
+     * fetched instead. bbb-web checks the session first (session token plus JSESSIONID
+     * cookie of the join, else HTTP 401); the metadata then comes from the users
+     * akka-apps keeps, so the probe user's userdata only shows up if akka-apps
+     * knows the meeting.
+     * @param array{token:string,cookie:string} $credentials
+     * @return bool|null see probeMeetingUsable()
+     */
+    private function probeUserMetadata(Session $session, array $credentials): ?bool
+    {
+        try {
+            $response = (new Client())->get(
+                $this->serverRoot . '/api/rest/userMetadata',
+                null,
+                ['x-session-token' => $credentials['token'], 'Cookie' => $credentials['cookie']],
+                ['timeout' => self::PROBE_TIMEOUT]
+            )->send();
+            // The auth hook got no user back from akka-apps
+            if (str_contains($response->content, 'x-hasura-role')) {
+                return false;
+            }
+            $data = $response->isOk ? json_decode($response->content, true) : null;
+            if (!is_array($data['user_metadata'] ?? null)) {
+                // e.g. 401: bbb-web doesn't accept the session (anymore)
+                return null;
+            }
+            foreach ($data['user_metadata'] as $entry) {
+                if (($entry['parameter'] ?? null) === self::PROBE_USERDATA) {
+                    return true;
+                }
+            }
+            // bbb-web accepted the session, but akka-apps doesn't know the probe user
+            return false;
+        } catch (\Throwable $e) {
+            Yii::warning("BBB probe failed for session {$session->name} ({$session->id}): " . self::errorText($e), 'bbb');
             return null;
         }
     }
@@ -529,8 +610,21 @@ class SessionService
         try {
             $this->bbb->endMeeting(new EndMeetingParameters($session->uuid));
         } catch (\Throwable $e) {
-            Yii::warning("BBB-EndMeeting for lost meeting of session {$session->name} ({$session->id}) failed: " . $e->getMessage(), 'bbb');
+            Yii::warning("BBB-EndMeeting for lost meeting of session {$session->name} ({$session->id}) failed: " . self::errorText($e), 'bbb');
         }
+    }
+
+    /**
+     * Error text for the log. The library reports every HTTP status outside 2xx as
+     * NetworkException "Bad response." with the status as code: add it, so that e.g.
+     * a 503 of a proxy in front of BBB can be told apart from a 401 or 404.
+     */
+    private static function errorText(\Throwable $e): string
+    {
+        if ($e instanceof NetworkException && $e->getCode() > 0) {
+            return "HTTP {$e->getCode()}: {$e->getMessage()}";
+        }
+        return $e->getMessage();
     }
 
     private function requestRunningStatus(string $uuid, ?Session $session = null): ?bool
@@ -541,7 +635,7 @@ class SessionService
                 ->isRunning();
         } catch (\Throwable $e) {
             $label = $session ? "{$session->name} ({$session->id})" : $uuid;
-            Yii::warning("BBB-IsMeetingRunning failed for session {$label}: " . $e->getMessage(), 'bbb');
+            Yii::warning("BBB-IsMeetingRunning failed for session {$label}: " . self::errorText($e), 'bbb');
             return null;
         }
     }
@@ -579,7 +673,7 @@ class SessionService
                         'startTime' => (int) floor($meeting->getStartTime() / 1000),
                     ];
                 } catch (\Throwable $e) {
-                    Yii::warning("BBB-GetMeetingInfo failed for session {$session->name} ({$session->id}): " . $e->getMessage(), 'bbb');
+                    Yii::warning("BBB-GetMeetingInfo failed for session {$session->name} ({$session->id}): " . self::errorText($e), 'bbb');
                     return null;
                 }
             },
@@ -637,10 +731,90 @@ class SessionService
         return $count;
     }
 
-    public function sendChatToMeeting(Session $session, string $message, string $userName): bool
+    /**
+     * Sends the queued HumHub chat messages of a session into its BBB meeting.
+     *
+     * HumHub messages are queued (session_meeting_id and sent_at null) until BBB took
+     * them. bbb-web only accepts sendChatMessage once a user is in the meeting
+     * ("meetingNotFound" before, also right after createMeeting), so this runs when a
+     * user joined (webhook) and whenever a message is written during a meeting.
+     * Messages BBB rejects for good (e.g. longer than 500 characters) are assigned to
+     * the meeting unsent and stay HumHub-only.
+     * @return int number of messages sent
+     */
+    public function injectPendingMessages(Session $session, SessionMeeting $meeting): int
     {
-        $params = new SendChatMessageParameters($session->uuid, $message, $userName . \k7zz\humhub\bbb\models\SessionMeetingChat::BBB_MSG_SUFFIX);
-        return $this->bbb->getSendChatMessage($params)->success();
+        // Concurrent triggers (several joins, messages written meanwhile) must not send twice
+        $lockKey = 'bbb_chat_inject_' . $session->id;
+        if (!Yii::$app->cache->add($lockKey, 1, self::CHAT_INJECT_LOCK_SECONDS)) {
+            return 0;
+        }
+
+        $sent = 0;
+        $retried = false;
+        try {
+            // Messages written while injecting are picked up by the next round
+            while ($pending = SessionMeetingChat::findPendingForSession($session->id)->all()) {
+                foreach ($pending as $chat) {
+                    $result = $this->injectChat($session, $meeting, $chat);
+                    if ($result === 'notRunning' && $sent === 0 && !$retried) {
+                        // The user-joined webhook may arrive before bbb-web registered the join
+                        $retried = true;
+                        sleep(self::CHAT_INJECT_RETRY_DELAY);
+                        $result = $this->injectChat($session, $meeting, $chat);
+                    }
+                    if ($result === 'notRunning') {
+                        return $sent;
+                    }
+                    if ($result === 'sent') {
+                        $sent++;
+                    }
+                }
+            }
+            return $sent;
+        } finally {
+            Yii::$app->cache->delete($lockKey);
+        }
+    }
+
+    /**
+     * @return string 'sent', 'notRunning' (still queued) or 'rejected' (stays HumHub-only)
+     */
+    private function injectChat(Session $session, SessionMeeting $meeting, SessionMeetingChat $chat): string
+    {
+        // Marked as sent beforehand: BBB echoes the message back via webhook, possibly
+        // before sendChatMessage returns, and the echo check needs meeting and sent_at
+        $chat->session_meeting_id = $meeting->id;
+        $chat->sent_at = time();
+        $chat->save(false);
+
+        try {
+            $response = $this->bbb->getSendChatMessage(new SendChatMessageParameters(
+                $session->uuid,
+                $chat->message,
+                $chat->sender_name . SessionMeetingChat::BBB_MSG_SUFFIX
+            ));
+        } catch (\Throwable $e) {
+            Yii::warning("BBB-SendChatMessage failed for session {$session->name} ({$session->id}), message kept queued: " . self::errorText($e), 'bbb');
+            $response = null;
+        }
+
+        if ($response !== null && $response->success()) {
+            return 'sent';
+        }
+        if ($response === null || $response->getMessageKey() === 'meetingNotFound') {
+            // Nobody in the meeting (yet) or BBB unreachable: back into the queue
+            $chat->session_meeting_id = null;
+            $chat->sent_at = null;
+            $chat->save(false);
+            return 'notRunning';
+        }
+
+        $chat->sent_at = null;
+        $chat->save(false);
+        Yii::error("BBB rejected chat message {$chat->id} of session {$session->name} ({$session->id}), it stays in HumHub only: "
+            . $response->getMessageKey() . ' ' . $response->getMessage(), 'bbb');
+        return 'rejected';
     }
 
     /**
@@ -685,7 +859,8 @@ class SessionService
             )
             ->setModeratorOnlyMessage($moderatorInfo)
             ->setLogoutURL(Yii::$app->urlManager->createAbsoluteUrl($exitUrl . "?highlight=" . $s->id))
-            ->setMeetingLayout($s->layout);
+            // BBB 4 ignores the layouts of BBB 3 and vice versa
+            ->setMeetingLayout(Layouts::normalize($s->layout, $this->bbbVersion));
 
         if ($s->presentation_file_id > 0) {
             $presentationFile = $s->getPresentationFile();
@@ -693,7 +868,7 @@ class SessionService
                 throw new \RuntimeException("BBB presentation file for session {$s->id} is missing.");
             }
 
-            $p->addPresentation($s->name . "_presentation.pdf", $presentationFile->store->getContent());
+            $p->addPresentation(new InlinePresentation($presentationFile->store->getContent(), $s->name . "_presentation.pdf"));
         }
 
         // createMeeting on a meeting that bbb-web still keeps (although lost in akka-apps)
@@ -726,7 +901,7 @@ class SessionService
         try {
             $r = $this->bbb->createMeeting($p);
         } catch (NetworkException $e) {
-            Yii::error("BBB-CreateMeeting network failure for session {$s->name} ({$s->id}), code {$e->getCode()}: " . $e->getMessage(), 'bbb');
+            Yii::error("BBB-CreateMeeting network failure for session {$s->name} ({$s->id}): " . self::errorText($e), 'bbb');
             return null;
         }
         if (!$r->success()) {
@@ -804,7 +979,7 @@ class SessionService
             Yii::warning("BBB-HooksCreate: hook registered successfully (hookId=" . $result->getHookId() . ")", 'bbb');
             return true;
         } catch (\Throwable $e) {
-            Yii::warning("BBB-HooksCreate response parse error for session {$session->name}: " . $e->getMessage(), 'bbb');
+            Yii::warning("BBB-HooksCreate failed for session {$session->name} ({$session->id}): " . self::errorText($e), 'bbb');
             return false;
         }
     }
@@ -856,7 +1031,7 @@ class SessionService
                 return $response->getRecords();
             }
         } catch (\Exception $e) {
-            Yii::error("BBB-GetRecordings failed for session {$session->name}: " . $e->getMessage(), 'bbb');
+            Yii::error("BBB-GetRecordings failed for session {$session->name}: " . self::errorText($e), 'bbb');
         }
         return [];
     }
@@ -942,7 +1117,7 @@ class SessionService
 
             return $deleted;
         } catch (\Throwable $e) {
-            Yii::error("BBB-DeleteRecordings failed for record {$recordId}: " . $e->getMessage(), 'bbb');
+            Yii::error("BBB-DeleteRecordings failed for record {$recordId}: " . self::errorText($e), 'bbb');
             return false;
         }
     }

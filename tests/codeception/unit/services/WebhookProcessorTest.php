@@ -12,7 +12,8 @@ use k7zz\humhub\bbb\services\WebhookProcessor;
  * Tests the WebhookProcessor event-handling methods in isolation.
  *
  * Uses the test DB — no real BBB server needed.
- * The injectPendingMessages path is NOT tested here (requires a live BBB API);
+ * Sending queued chat messages to BBB (SessionService::injectPendingMessages(),
+ * triggered by user-joined) is NOT tested here (requires a live BBB API);
  * it is covered by the manual meeting test.
  */
 class WebhookProcessorTest extends BbbUnitTest

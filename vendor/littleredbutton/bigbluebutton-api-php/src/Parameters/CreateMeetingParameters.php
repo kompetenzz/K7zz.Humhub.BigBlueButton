@@ -22,131 +22,155 @@ declare(strict_types=1);
 
 namespace BigBlueButton\Parameters;
 
+use BigBlueButton\Core\InlinePresentation;
+use BigBlueButton\Core\Presentation;
+use BigBlueButton\Core\UrlPresentation;
 use BigBlueButton\Enum\Feature;
 use BigBlueButton\Enum\GuestPolicy;
 use BigBlueButton\Enum\MeetingLayout;
+use BigBlueButton\Util\SimpleXMLElementExtended;
 
 /**
- * @method string    getName()
- * @method $this     setName(string $name)
- * @method string    getMeetingID()
- * @method $this     setMeetingID(string $id)
- * @method string    getWelcome()
- * @method $this     setWelcome(string $welcome)
- * @method string    getDialNumber()
- * @method $this     setDialNumber(string $dialNumber)
- * @method int       getVoiceBridge()
- * @method $this     setVoiceBridge(int $voiceBridge)
- * @method string    getWebVoice()
- * @method $this     setWebVoice(string $webVoice)
- * @method int       getMaxParticipants()
- * @method $this     setMaxParticipants(int $maxParticipants)
- * @method string    getLogoutURL()
- * @method $this     setLogoutURL(string $logoutURL)
- * @method bool|null isRecord()
- * @method $this     setRecord(bool $isRecord)
- * @method bool|null isNotifyRecordingIsOn()
- * @method $this     setNotifyRecordingIsOn(bool $isNotifyRecordingIsOn)
- * @method bool|null isRemindRecordingIsOn()
- * @method $this     setRemindRecordingIsOn(bool $remindRecordingIsOn)
- * @method bool|null isRecordFullDurationMedia()
- * @method $this     setRecordFullDurationMedia(bool $recordFullDurationMedia)
- * @method int       getDuration()
- * @method $this     setDuration(int $duration)
- * @method string    getParentMeetingID()
- * @method $this     setParentMeetingID(string $parentMeetingID)
- * @method int       getSequence()
- * @method $this     setSequence(int $sequence)
- * @method bool|null isFreeJoin()
- * @method $this     setFreeJoin(bool $isFreeJoin)
- * @method bool|null isBreakoutRoomsPrivateChatEnabled()
- * @method $this     setBreakoutRoomsPrivateChatEnabled(bool $isBreakoutRoomsPrivateChatEnabled)
- * @method bool|null isBreakoutRoomsRecord()
- * @method $this     setBreakoutRoomsRecord(bool $isBreakoutRoomsRecord)
- * @method string    getModeratorOnlyMessage()
- * @method $this     setModeratorOnlyMessage(string $message)
- * @method bool|null isAutoStartRecording()
- * @method $this     setAutoStartRecording(bool $isAutoStartRecording)
- * @method bool|null isAllowStartStopRecording()
- * @method $this     setAllowStartStopRecording(bool $isAllow)
- * @method bool|null isWebcamsOnlyForModerator()
- * @method $this     setWebcamsOnlyForModerator(bool $isWebcamsOnlyForModerator)
- * @method string    getLogo()
- * @method $this     setLogo(string $logo)
- * @method string    getDarklogo()
- * @method $this     setDarklogo(string $darklogo)
- * @method string    getBannerText()
- * @method $this     setBannerText(string $bannerText)
- * @method string    getBannerColor()
- * @method $this     setBannerColor(string $bannerColor)
- * @method string    getCopyright()
- * @method $this     setCopyright(string $copyright)
- * @method bool|null isMuteOnStart()
- * @method $this     setMuteOnStart(bool $isMuteOnStart)
- * @method bool|null isAllowModsToUnmuteUsers()
- * @method $this     setAllowModsToUnmuteUsers(bool $isAllowModsToUnmuteUsers)
- * @method bool|null isLockSettingsDisableCam()
- * @method $this     setLockSettingsDisableCam(bool $isLockSettingsDisableCam)
- * @method bool|null isLockSettingsDisableMic()
- * @method $this     setLockSettingsDisableMic(bool $isLockSettingsDisableMic)
- * @method bool|null isLockSettingsDisablePrivateChat()
- * @method $this     setLockSettingsDisablePrivateChat(bool $isLockSettingsDisablePrivateChat)
- * @method bool|null isLockSettingsDisablePublicChat()
- * @method $this     setLockSettingsDisablePublicChat(bool $isLockSettingsDisablePublicChat)
- * @method bool|null isLockSettingsDisableNotes()
- * @method $this     setLockSettingsDisableNotes(bool $isLockSettingsDisableNotes)
- * @method bool|null isLockSettingsLockedLayout()
- * @method $this     setLockSettingsLockedLayout(bool $isLockSettingsLockedLayout)
- * @method bool|null isLockSettingsHideUserList()
- * @method $this     setLockSettingsHideUserList(bool $isLockSettingsHideUserList)
- * @method bool|null isLockSettingsLockOnJoin()
- * @method $this     setLockSettingsLockOnJoin(bool $isLockSettingsLockOnJoin)
- * @method bool|null isLockSettingsLockOnJoinConfigurable()
- * @method $this     setLockSettingsLockOnJoinConfigurable(bool $isLockSettingsLockOnJoinConfigurable)
- * @method $this     setLockSettingsHideViewersCursor(bool $isLockSettingsHideViewersCursor)
- * @method bool|null isLockSettingsHideViewersCursor()
- * @method string    getGuestPolicy()
- * @method $this     setGuestPolicy(string $guestPolicy)
- * @method bool|null isMeetingKeepEvents()
- * @method $this     setMeetingKeepEvents(bool $isMeetingKeepEvents)
- * @method bool|null isEndWhenNoModerator()
- * @method $this     setEndWhenNoModerator(bool $isEndWhenNoModerator)
- * @method int       getEndWhenNoModeratorDelayInMinutes()
- * @method $this     setEndWhenNoModeratorDelayInMinutes(int $endWhenNoModeratorDelayInMinutes)
- * @method int       getMeetingExpireIfNoUserJoinedInMinutes()
- * @method $this     setMeetingExpireIfNoUserJoinedInMinutes(int $meetingExpireIfNoUserJoinedInMinutes)
- * @method int       getMeetingExpireWhenLastUserLeftInMinutes()
- * @method $this     setMeetingExpireWhenLastUserLeftInMinutes(int $meetingExpireWhenLastUserLeftInMinutes)
- * @method string    getMeetingLayout()
- * @method $this     setMeetingLayout(MeetingLayout $meetingLayout)
- * @method string    getMeetingEndedURL()
- * @method $this     setMeetingEndedURL(string $meetingEndedURL)
- * @method int       getLearningDashboardCleanupDelayInMinutes()
- * @method $this     setLearningDashboardCleanupDelayInMinutes(int $learningDashboardCleanupDelayInMinutes)
- * @method bool|null isAllowModsToEjectCameras()
- * @method $this     setAllowModsToEjectCameras(bool $isAllowModsToEjectCameras)
- * @method bool|null isAllowRequestsWithoutSession()
- * @method $this     setAllowRequestsWithoutSession(bool $isAllowRequestsWithoutSession)
- * @method bool|null isAllowPromoteGuestToModerator()
- * @method $this     setAllowPromoteGuestToModerator(bool $isAllowPromoteGuestToModerator)
- * @method int       getUserCameraCap()
- * @method $this     setUserCameraCap(int $cap)
- * @method int       getMeetingCameraCap()
- * @method $this     setMeetingCameraCap(int $cap)
- * @method array     getDisabledFeatures()
- * @method $this     setDisabledFeatures(array $disabledFeatures)
- * @method array     getDisabledFeaturesExclude()
- * @method $this     setDisabledFeaturesExclude(array $disabledFeaturesExclude)
- * @method bool|null isPreUploadedPresentationOverrideDefault()
- * @method $this     setPreUploadedPresentationOverrideDefault(bool $preUploadedPresentationOverrideDefault)
- * @method string    getPresentationUploadExternalUrl()
- * @method $this     setPresentationUploadExternalUrl(string $presentationUploadExternalUrl)
- * @method string    getPresentationUploadExternalDescription()
- * @method $this     setPresentationUploadExternalDescription(string $presentationUploadExternalDescription)
- * @method string    getPreUploadedPresentation()
- * @method $this     setPreUploadedPresentation(string $preUploadedPresentation)
- * @method string    getPreUploadedPresentationName()
- * @method $this     setPreUploadedPresentationName(string $preUploadedPresentationName)
+ * @method string             getName()
+ * @method $this              setName(string $name)
+ * @method string             getMeetingID()
+ * @method $this              setMeetingID(string $id)
+ * @method string|null        getWelcome()
+ * @method $this              setWelcome(string $welcome)
+ * @method string|null        getDialNumber()
+ * @method $this              setDialNumber(string $dialNumber)
+ * @method int|null           getVoiceBridge()
+ * @method $this              setVoiceBridge(int $voiceBridge)
+ * @method string|null        getWebVoice()
+ * @method $this              setWebVoice(string $webVoice)
+ * @method int|null           getMaxParticipants()
+ * @method $this              setMaxParticipants(int $maxParticipants)
+ * @method string|null        getLoginURL()
+ * @method $this              setLoginURL(string $loginURL)
+ * @method string|null        getLogoutURL()
+ * @method $this              setLogoutURL(string $logoutURL)
+ * @method bool|null          isRecord()
+ * @method $this              setRecord(bool $isRecord)
+ * @method bool|null          isNotifyRecordingIsOn()
+ * @method $this              setNotifyRecordingIsOn(bool $isNotifyRecordingIsOn)
+ * @method bool|null          isRemindRecordingIsOn()
+ * @method $this              setRemindRecordingIsOn(bool $remindRecordingIsOn)
+ * @method bool|null          isRecordFullDurationMedia()
+ * @method $this              setRecordFullDurationMedia(bool $recordFullDurationMedia)
+ * @method int|null           getDuration()
+ * @method $this              setDuration(int $duration)
+ * @method string|null        getParentMeetingID()
+ * @method $this              setParentMeetingID(string $parentMeetingID)
+ * @method int|null           getSequence()
+ * @method $this              setSequence(int $sequence)
+ * @method bool|null          isFreeJoin()
+ * @method $this              setFreeJoin(bool $isFreeJoin)
+ * @method bool|null          isBreakoutRoomsPrivateChatEnabled()
+ * @method $this              setBreakoutRoomsPrivateChatEnabled(bool $isBreakoutRoomsPrivateChatEnabled)
+ * @method bool|null          isBreakoutRoomsRecord()
+ * @method $this              setBreakoutRoomsRecord(bool $isBreakoutRoomsRecord)
+ * @method string|null        getModeratorOnlyMessage()
+ * @method $this              setModeratorOnlyMessage(string $message)
+ * @method bool|null          isAutoStartRecording()
+ * @method $this              setAutoStartRecording(bool $isAutoStartRecording)
+ * @method bool|null          isAllowStartStopRecording()
+ * @method $this              setAllowStartStopRecording(bool $isAllow)
+ * @method bool|null          isWebcamsOnlyForModerator()
+ * @method $this              setWebcamsOnlyForModerator(bool $isWebcamsOnlyForModerator)
+ * @method string|null        getLogo()
+ * @method $this              setLogo(string $logo)
+ * @method string|null        getDarklogo()
+ * @method $this              setDarklogo(string $darklogo)
+ * @method string|null        getBannerText()
+ * @method $this              setBannerText(string $bannerText)
+ * @method string|null        getBannerColor()
+ * @method $this              setBannerColor(string $bannerColor)
+ * @method string|null        getCopyright()
+ * @method $this              setCopyright(string $copyright)
+ * @method bool|null          isMuteOnStart()
+ * @method $this              setMuteOnStart(bool $isMuteOnStart)
+ * @method bool|null          isAllowModsToUnmuteUsers()
+ * @method $this              setAllowModsToUnmuteUsers(bool $isAllowModsToUnmuteUsers)
+ * @method bool|null          isLockSettingsDisableCam()
+ * @method $this              setLockSettingsDisableCam(bool $isLockSettingsDisableCam)
+ * @method bool|null          isLockSettingsDisableMic()
+ * @method $this              setLockSettingsDisableMic(bool $isLockSettingsDisableMic)
+ * @method bool|null          isLockSettingsDisablePrivateChat()
+ * @method $this              setLockSettingsDisablePrivateChat(bool $isLockSettingsDisablePrivateChat)
+ * @method bool|null          isLockSettingsDisablePublicChat()
+ * @method $this              setLockSettingsDisablePublicChat(bool $isLockSettingsDisablePublicChat)
+ * @method bool|null          isLockSettingsDisableNotes()
+ * @method $this              setLockSettingsDisableNotes(bool $isLockSettingsDisableNotes)
+ * @method bool|null          isLockSettingsLockedLayout()
+ * @method $this              setLockSettingsLockedLayout(bool $isLockSettingsLockedLayout)
+ * @method bool|null          isLockSettingsHideUserList()
+ * @method $this              setLockSettingsHideUserList(bool $isLockSettingsHideUserList)
+ * @method bool|null          isLockSettingsLockOnJoin()
+ * @method $this              setLockSettingsLockOnJoin(bool $isLockSettingsLockOnJoin)
+ * @method bool|null          isLockSettingsLockOnJoinConfigurable()
+ * @method $this              setLockSettingsLockOnJoinConfigurable(bool $isLockSettingsLockOnJoinConfigurable)
+ * @method bool|null          isLockSettingsHideViewersCursor()
+ * @method $this              setLockSettingsHideViewersCursor(bool $isLockSettingsHideViewersCursor)
+ * @method GuestPolicy|null   getGuestPolicy()
+ * @method $this              setGuestPolicy(string|GuestPolicy $guestPolicy)
+ * @method bool|null          isMeetingKeepEvents()
+ * @method $this              setMeetingKeepEvents(bool $isMeetingKeepEvents)
+ * @method bool|null          isEndWhenNoModerator()
+ * @method $this              setEndWhenNoModerator(bool $isEndWhenNoModerator)
+ * @method int|null           getEndWhenNoModeratorDelayInMinutes()
+ * @method $this              setEndWhenNoModeratorDelayInMinutes(int $endWhenNoModeratorDelayInMinutes)
+ * @method int|null           getMeetingExpireIfNoUserJoinedInMinutes()
+ * @method $this              setMeetingExpireIfNoUserJoinedInMinutes(int $meetingExpireIfNoUserJoinedInMinutes)
+ * @method int|null           getMeetingExpireWhenLastUserLeftInMinutes()
+ * @method $this              setMeetingExpireWhenLastUserLeftInMinutes(int $meetingExpireWhenLastUserLeftInMinutes)
+ * @method MeetingLayout|null getMeetingLayout()
+ * @method $this              setMeetingLayout(string|MeetingLayout $meetingLayout)
+ * @method string|null        getMeetingEndedURL()
+ * @method $this              setMeetingEndedURL(string $meetingEndedURL)
+ * @method int|null           getLearningDashboardCleanupDelayInMinutes()
+ * @method $this              setLearningDashboardCleanupDelayInMinutes(int $learningDashboardCleanupDelayInMinutes)
+ * @method bool|null          isAllowModsToEjectCameras()
+ * @method $this              setAllowModsToEjectCameras(bool $isAllowModsToEjectCameras)
+ * @method bool|null          isAllowRequestsWithoutSession()
+ * @method $this              setAllowRequestsWithoutSession(bool $isAllowRequestsWithoutSession)
+ * @method bool|null          isAllowPromoteGuestToModerator()
+ * @method $this              setAllowPromoteGuestToModerator(bool $isAllowPromoteGuestToModerator)
+ * @method int|null           getUserCameraCap()
+ * @method $this              setUserCameraCap(int $cap)
+ * @method int|null           getMeetingCameraCap()
+ * @method $this              setMeetingCameraCap(int $cap)
+ * @method array              getDisabledFeatures()
+ * @method $this              setDisabledFeatures(array $disabledFeatures)
+ * @method array              getDisabledFeaturesExclude()
+ * @method $this              setDisabledFeaturesExclude(array $disabledFeaturesExclude)
+ * @method bool|null          isPreUploadedPresentationOverrideDefault()
+ * @method $this              setPreUploadedPresentationOverrideDefault(bool $preUploadedPresentationOverrideDefault)
+ * @method string|null        getPresentationUploadExternalUrl()
+ * @method $this              setPresentationUploadExternalUrl(string $presentationUploadExternalUrl)
+ * @method string|null        getPresentationUploadExternalDescription()
+ * @method $this              setPresentationUploadExternalDescription(string $presentationUploadExternalDescription)
+ * @method string|null        getPreUploadedPresentation()
+ * @method $this              setPreUploadedPresentation(string $preUploadedPresentation)
+ * @method string|null        getPreUploadedPresentationName()
+ * @method $this              setPreUploadedPresentationName(string $preUploadedPresentationName)
+ * @method int|null           getMaxNumPages()
+ * @method $this              setMaxNumPages(int $maxNumPages)
+ * @method string|null        getPluginManifests()
+ * @method $this              setPluginManifests(string $pluginManifests)
+ * @method string|null        getPluginManifestsFetchUrl()
+ * @method $this              setPluginManifestsFetchUrl(string $pluginManifestsFetchUrl)
+ * @method bool|null          isPresentationConversionCacheEnabled()
+ * @method $this              setPresentationConversionCacheEnabled(bool $presentationConversionCacheEnabled)
+ * @method string|null        getClientSettingsOverride()
+ * @method $this              setClientSettingsOverride(string $clientSettingsOverride)
+ * @method string|null        getClientSettingsOverrideJsonUrl()
+ * @method $this              setClientSettingsOverrideJsonUrl(string $clientSettingsOverrideJsonUrl)
+ * @method bool|null          isMultiUserWhiteboardEnabled()
+ * @method $this              setMultiUserWhiteboardEnabled(bool $multiUserWhiteboardEnabled)
+ * @method string|null        getSharedNotesEditor()
+ * @method $this              setSharedNotesEditor(string $sharedNotesEditor)
+ * @method string|null        getSharedNotesInitialContentJsonUrl()
+ * @method $this              setSharedNotesInitialContentJsonUrl(string $sharedNotesInitialContentJsonUrl)
  */
 class CreateMeetingParameters extends MetaParameters
 {
@@ -155,6 +179,7 @@ class CreateMeetingParameters extends MetaParameters
     protected ?int $voiceBridge = null;
     protected ?string $webVoice = null;
     protected ?int $maxParticipants = null;
+    protected ?string $loginURL = null;
     protected ?string $logoutURL = null;
     protected ?bool $record = null;
     protected ?int $duration = null;
@@ -185,7 +210,7 @@ class CreateMeetingParameters extends MetaParameters
     protected ?bool $lockSettingsLockOnJoin = null;
     protected ?bool $lockSettingsLockOnJoinConfigurable = null;
     protected ?bool $lockSettingsHideViewersCursor = null;
-    protected GuestPolicy $guestPolicy;
+    protected ?GuestPolicy $guestPolicy = null;
     protected ?bool $meetingKeepEvents = null;
     protected ?bool $endWhenNoModerator = null;
     protected int $endWhenNoModeratorDelayInMinutes;
@@ -224,17 +249,23 @@ class CreateMeetingParameters extends MetaParameters
     protected ?bool $recordFullDurationMedia = null;
     protected ?string $presentationUploadExternalUrl = null;
     protected ?string $presentationUploadExternalDescription = null;
+    protected ?int $maxNumPages = null;
+    protected ?string $pluginManifests = null;
+    protected ?string $pluginManifestsFetchUrl = null;
+    protected ?bool $presentationConversionCacheEnabled = null;
+    protected ?bool $allowOverrideClientSettingsOnCreateCall = null;
+    protected ?string $clientSettingsOverride = null;
+    protected ?string $clientSettingsOverrideJsonUrl = null;
+    protected ?bool $multiUserWhiteboardEnabled = null;
+    protected ?string $sharedNotesEditor = null;
+    protected ?string $sharedNotesInitialContentJsonUrl = null;
 
-    /**
-     * @var array<string,string>
-     */
+    /** @var array<string,Presentation> */
     private array $presentations = [];
 
     public function __construct(protected string $meetingID, protected string $name)
     {
-        $this->guestPolicy = GuestPolicy::ALWAYS_ACCEPT;
-
-        $this->ignoreProperties = ['disabledFeatures', 'disabledFeaturesExclude'];
+        $this->ignoreProperties = ['disabledFeatures', 'disabledFeaturesExclude', 'clientSettingsOverride'];
     }
 
     public function setEndCallbackUrl(string $endCallbackUrl): self
@@ -329,12 +360,30 @@ class CreateMeetingParameters extends MetaParameters
         return $this;
     }
 
-    public function addPresentation(string $nameOrUrl, ?string $content = null, ?string $filename = null): self
+    /**
+     * @return $this
+     */
+    public function addPresentation(string|Presentation $nameOrUrlOrPresentation, ?string $content = null, ?string $filename = null): self
     {
-        if (!$filename) {
-            $this->presentations[$nameOrUrl] = !$content ?: base64_encode($content);
+        if ($nameOrUrlOrPresentation instanceof Presentation) {
+            $this->presentations[$nameOrUrlOrPresentation->getArrayKey()] = $nameOrUrlOrPresentation;
+
+            return $this;
+        }
+
+        @trigger_error(\sprintf('Calling addPresentation in "%s" with any parameters other than a single Presentation object is deprecated and will throw an exception in 7.0.', self::class), \E_USER_DEPRECATED);
+
+        if ($content) {
+            $presentation = new InlinePresentation($content, $nameOrUrlOrPresentation);
+            $this->presentations[$presentation->getArrayKey()] = $presentation;
         } else {
-            $this->presentations[$nameOrUrl] = $filename;
+            $presentation = new UrlPresentation($nameOrUrlOrPresentation);
+
+            if ($filename != null) {
+                $presentation->setFilename($filename);
+            }
+
+            $this->presentations[$presentation->getArrayKey()] = $presentation;
         }
 
         return $this;
@@ -360,39 +409,75 @@ class CreateMeetingParameters extends MetaParameters
         return $this;
     }
 
-    /** @return array<string,string> */
+    /**
+     * @deprecated This is a server-side setting only — it is not read from the create request; will be removed in 7.0.
+     */
+    public function isAllowOverrideClientSettingsOnCreateCall(): ?bool
+    {
+        return $this->allowOverrideClientSettingsOnCreateCall;
+    }
+
+    /**
+     * @deprecated This is a server-side setting only — it is not read from the create request; will be removed in 7.0.
+     */
+    public function setAllowOverrideClientSettingsOnCreateCall(bool $allowOverrideClientSettingsOnCreateCall): self
+    {
+        $this->allowOverrideClientSettingsOnCreateCall = $allowOverrideClientSettingsOnCreateCall;
+
+        return $this;
+    }
+
+    /** @return array<string,Presentation> */
     public function getPresentations(): array
     {
         return $this->presentations;
     }
 
-    public function getPresentationsAsXML(): string|false
+    public function getModules(): string
     {
-        $result = '';
+        $xml = new SimpleXMLElementExtended('<?xml version="1.0" encoding="UTF-8"?><modules/>');
+        // Get empty xml as string
+        $emptyXML = $xml->asXML();
 
+        // Add modules
+        $this->addPresentationsModule($xml);
+        $this->addClientSettingsOverrideModule($xml);
+
+        // Get xml as string after modules have been added
+        $resultXML = $xml->asXML();
+
+        if (false === $resultXML) {
+            throw new \LogicException('Could not generate XML.');
+        }
+
+        // If xml was not modified (no modules added), return an empty string
+        if ($emptyXML === $resultXML) {
+            return '';
+        }
+
+        return $resultXML;
+    }
+
+    public function addClientSettingsOverrideModule(SimpleXMLElementExtended $xml): void
+    {
+        if (!empty($this->clientSettingsOverride)) {
+            $module = $xml->addChildWithCData('module', $this->clientSettingsOverride);
+            $module->addAttribute('name', 'clientSettingsOverride');
+        }
+    }
+
+    public function addPresentationsModule(SimpleXMLElementExtended $xml): void
+    {
         if (!empty($this->presentations)) {
-            $xml = new \SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><modules/>');
             $module = $xml->addChild('module');
             $module->addAttribute('name', 'presentation');
 
-            foreach ($this->presentations as $nameOrUrl => $content) {
-                if (str_starts_with($nameOrUrl, 'http')) {
-                    $presentation = $module->addChild('document');
-                    $presentation->addAttribute('url', $nameOrUrl);
-                    if (\is_string($content)) {
-                        $presentation->addAttribute('filename', $content);
-                    }
-                } else {
-                    $document = $module->addChild('document');
-                    $document->addAttribute('name', $nameOrUrl);
-                    /* @phpstan-ignore-next-line */
-                    $document[0] = $content;
+            foreach ($this->presentations as $data) {
+                if ($data instanceof Presentation) {
+                    $data->addDocumentToXML($module);
                 }
             }
-            $result = $xml->asXML();
         }
-
-        return $result;
     }
 
     public function getHTTPQuery(): string
@@ -402,21 +487,21 @@ class CreateMeetingParameters extends MetaParameters
         // Add disabled features if any are set
         if (!empty($this->disabledFeatures)) {
             $queries = array_merge($queries, [
-                'disabledFeatures' => implode(',', array_map(fn (Feature $disabledFeature): string => $disabledFeature->value, $this->disabledFeatures)),
+                'disabledFeatures' => implode(',', array_map(static fn (Feature $disabledFeature): string => $disabledFeature->value, $this->disabledFeatures)),
             ]);
         }
 
         // Add disabled features exclude if any are set
         if (!empty($this->disabledFeaturesExclude)) {
             $queries = array_merge($queries, [
-                'disabledFeaturesExclude' => implode(',', array_map(fn (Feature $disabledFeatureExclude): string => $disabledFeatureExclude->value, $this->disabledFeaturesExclude)),
+                'disabledFeaturesExclude' => implode(',', array_map(static fn (Feature $disabledFeatureExclude): string => $disabledFeatureExclude->value, $this->disabledFeaturesExclude)),
             ]);
         }
 
         // Pre-defined groups to automatically assign the students to a given breakout room
         if (!empty($this->breakoutRoomsGroups)) {
             $queries = array_merge($queries, [
-                'groups' => json_encode($this->breakoutRoomsGroups),
+                'groups' => json_encode($this->breakoutRoomsGroups, \JSON_THROW_ON_ERROR),
             ]);
         }
 

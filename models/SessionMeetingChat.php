@@ -110,7 +110,8 @@ class SessionMeetingChat extends ActiveRecord
     }
 
     /**
-     * Returns all pending HumHub messages for a session (not yet assigned to a meeting).
+     * Returns all pending HumHub messages for a session (not yet assigned to a meeting),
+     * oldest first. See SessionService::injectPendingMessages().
      */
     public static function findPendingForSession(int $sessionId): ActiveQuery
     {
@@ -119,7 +120,7 @@ class SessionMeetingChat extends ActiveRecord
             'session_meeting_id' => null,
             'source' => self::SOURCE_HUMHUB,
             'sent_at' => null,
-        ])->orderBy(['created_at' => SORT_ASC]);
+        ])->orderBy(['created_at' => SORT_ASC, 'id' => SORT_ASC]);
     }
 
     /**

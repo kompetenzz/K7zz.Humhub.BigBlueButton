@@ -12,6 +12,7 @@ The BigBlueButton (BBB) module integrates video conferencing directly into HumHu
 2. Go to **Administration → BigBlueButton** and enter:
    - **BBB Server URL** — the base URL of your BigBlueButton instance (e.g. `https://bbb.example.com`)
    - **Shared Secret** — the API secret from your BBB server (`bbb-conf --secret`)
+   - **BigBlueButton version** — the major version of your BBB server (3 or 4, default 3). It determines the layouts offered in the session settings (see [Meeting Options](#meeting-options)) and how the module checks that a running meeting is still usable.
 3. Save. The module is now operational for all spaces.
 
 Optionally configure the **global navigation label** ("Live Sessions" by default), its **sort order** (lower = further left, default 1000) and whether a top-navigation link should appear.
@@ -55,7 +56,7 @@ Navigate to a space's session list and click **New Session**. The form has the f
 
 | Option | Description |
 |---|---|
-| **Layout** | Custom, Smart, Presentation Focus, or Video Focus |
+| **Layout** | BigBlueButton 3: Custom, Smart, Presentation Focus or Video Focus. BigBlueButton 4: Unified (default), Cameras only, Presentation only, Participants and chat only or Media only. A layout of the other version is replaced by the default of the configured one when the meeting starts. |
 | **Mute on entry** | Participants join muted |
 | **Allow recording** | Enables recording for this session |
 | **Waiting room** | Guests must be admitted by a moderator before joining |

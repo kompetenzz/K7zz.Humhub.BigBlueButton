@@ -8,7 +8,7 @@ Integrate [BigBlueButton](https://bigbluebutton.org) video conferencing directly
 - Create sessions with title, description, topics, and a thumbnail image
 - Upload a PDF presentation — automatically loaded into the meeting and previewed as thumbnail
 - Set a virtual webcam background image for participants
-- Per-session options: layout (Custom, Smart, Presentation Focus, Video Focus), mute on entry, waiting room, recording
+- Per-session options: layout (depending on the BBB version: Custom, Smart, Presentation Focus, Video Focus for BBB 3; Unified, Cameras only, Presentation only, Participants and chat only, Media only for BBB 4), mute on entry, waiting room, recording
 
 **Access & Permissions**
 - Three permission levels: *Administer*, *Start*, *Join* — configurable globally, per space, and per session

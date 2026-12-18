@@ -14,7 +14,9 @@ class m250901_093430_bbb_add_display_options extends Migration
         $table = $this->db->getTableSchema('bbb_session', true);
 
         if ($table === null || !isset($table->columns['layout'])) {
-            $in = "'" . implode("','", Layouts::values()) . "'";
+            // The layouts of BBB 3, independent of the configured BBB version
+            // (m261211_000000_bbb_layout_varchar turns the column into a string later)
+            $in = "'" . implode("','", Layouts::values(3)) . "'";
             $this->addColumn(
                 'bbb_session',
                 'layout',

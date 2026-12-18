@@ -13,7 +13,7 @@
         }
     ],
     "require": {
-        "littleredbutton/bigbluebutton-api-php": "^6.1",
+        "littleredbutton/bigbluebutton-api-php": "^6.3",
         "vlucas/phpdotenv": "^5.6",
         "spatie/pdf-to-image": "^3.1"
     },

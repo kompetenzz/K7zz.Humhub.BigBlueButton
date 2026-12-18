@@ -67,21 +67,22 @@
         },
         {
             "name": "littleredbutton/bigbluebutton-api-php",
-            "version": "6.1.0",
-            "version_normalized": "6.1.0.0",
+            "version": "6.3.1",
+            "version_normalized": "6.3.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/littleredbutton/bigbluebutton-api-php.git",
-                "reference": "7a7f832b521f101b66607789d2a7efbddf138a31"
+                "reference": "436ecca0ec99e9f288901e30f178706eec69fc8e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/littleredbutton/bigbluebutton-api-php/zipball/7a7f832b521f101b66607789d2a7efbddf138a31",
-                "reference": "7a7f832b521f101b66607789d2a7efbddf138a31",
+                "url": "https://api.github.com/repos/littleredbutton/bigbluebutton-api-php/zipball/436ecca0ec99e9f288901e30f178706eec69fc8e",
+                "reference": "436ecca0ec99e9f288901e30f178706eec69fc8e",
                 "shasum": ""
             },
             "require": {
                 "ext-curl": "*",
+                "ext-dom": "*",
                 "ext-json": "*",
                 "ext-mbstring": "*",
                 "ext-simplexml": "*",
@@ -104,19 +105,20 @@
                 "symfony/http-client": "To use the SymfonyHttpClientTransport.",
                 "symfony/http-client-contracts": "To use the SymfonyHttpClientTransport."
             },
-            "time": "2024-10-04T18:06:51+00:00",
+            "time": "2026-11-09T16:36:48+00:00",
+            "published-time": "2026-11-09T16:42:33+00:00",
             "type": "library",
             "extra": {
                 "cotor": {
                     "extensions": {
                         "phpunit/phpunit": {
-                            "fakerphp/faker": "1.20.*"
+                            "fakerphp/faker": "1.24.*"
                         }
                     },
                     "vimeo/psalm": "^5.23",
                     "rector/rector": "^1.0",
                     "phpstan/phpstan": "^1.10",
-                    "phpunit/phpunit": "^9",
+                    "phpunit/phpunit": "^10",
                     "friendsofphp/php-cs-fixer": "^3.3",
                     "brainmaestro/composer-git-hooks": "^2.8"
                 },

@@ -111,7 +111,7 @@ final class CurlTransport implements TransportInterface
             throw new NetworkException('Bad response.', $httpCode);
         }
 
-        curl_close($ch);
+        unset($ch); // close curl handle
 
         $sessionId = null;
         if (isset($headers['set-cookie'])) {
@@ -183,17 +183,19 @@ final class CurlTransport implements TransportInterface
      *
      * @return (string|string[][])[] First key headers, second key is content
      *
-     * @throws NetworkException
-     *
      * @see https://stackoverflow.com/questions/10589889/returning-header-as-array-using-curl
      *
      * @psalm-return array{0: array<string, non-empty-list<string>>, 1: string}
+     *
+     * @throws NetworkException
      */
     private static function getHeadersAndContentFromCurlHandle(\CurlHandle $curlHandle): array
     {
         $headers = [];
 
-        curl_setopt($curlHandle, \CURLOPT_HEADER, 1);
+        curl_setopt($curlHandle, \CURLOPT_HEADER, true);
+
+        /** @var string|false $responseContent */
         $responseContent = curl_exec($curlHandle);
 
         // @codeCoverageIgnoreStart

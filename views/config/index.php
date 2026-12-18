@@ -6,6 +6,7 @@
  */
 
 use humhub\widgets\form\ActiveForm;
+use k7zz\humhub\bbb\Module;
 use humhub\modules\ui\icon\widgets\Icon;
 use yii\helpers\Url;
 $url = Url::to('/bbb/sessions');
@@ -41,6 +42,13 @@ $url = Url::to('/bbb/sessions');
 
             <?= $form->field($model, 'bbbSecret')
                 ->passwordInput(['autocomplete' => 'new-password']); ?>
+
+            <?= $form->field($model, 'bbbVersion')
+                ->dropDownList([
+                    Module::BBB_VERSION_3 => 'BigBlueButton 3',
+                    Module::BBB_VERSION_4 => 'BigBlueButton 4',
+                ])
+                ->hint(Yii::t('BbbModule.config', 'Major version of your BigBlueButton server. It determines the meeting layouts offered in the session settings and how the module checks that a running meeting is still usable. After switching, sessions with a layout of the other version start with the default layout until you choose another one.')) ?>
 
 
             <h3><?= Yii::t('BbbModule.config', 'Chat Integration') ?></h3>

@@ -482,9 +482,11 @@ class SessionController extends BaseContentController
                 ->one()
             : null;
 
+        // Queued until BBB took it (see SessionService::injectPendingMessages()),
+        // which assigns it to the meeting
         $chat = new SessionMeetingChat([
             'session_id'         => $session->id,
-            'session_meeting_id' => $meeting?->id,
+            'session_meeting_id' => null,
             'user_id'            => $user->id,
             'sender_name'        => $user->displayName,
             'message'            => $message,
@@ -497,11 +499,9 @@ class SessionController extends BaseContentController
         }
 
         if ($meeting !== null) {
-            if ($this->svc->sendChatToMeeting($session, $message, $user->displayName)) {
-                $chat->sent_at = time();
-                $chat->save();
-            }
-            // If BBB injection fails: message stays (sent_at=null) and will be visible in HumHub chat
+            // Also sends older queued messages first. If nobody is in the meeting yet,
+            // everything stays queued and is sent when a user joins (user-joined webhook).
+            $this->svc->injectPendingMessages($session, $meeting);
         } else {
             // Only notify moderators while no meeting is running â during a live
             // meeting, moderators are assumed to be present in the BBB session itself.
